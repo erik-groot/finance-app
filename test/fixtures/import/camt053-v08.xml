@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- Synthetic CAMT.053.001.08 statement with a namespace prefix, Sts/Cd and Pty/Nm. Fictional data. -->
+<ns2:Document xmlns:ns2="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">
+  <ns2:BkToCstmrStmt>
+    <ns2:GrpHdr>
+      <ns2:MsgId>TEST-0002</ns2:MsgId>
+      <ns2:CreDtTm>2026-11-02T06:00:00+01:00</ns2:CreDtTm>
+    </ns2:GrpHdr>
+    <ns2:Stmt>
+      <ns2:Id>STMT-SAV-1</ns2:Id>
+      <ns2:Acct>
+        <ns2:Id><ns2:IBAN>NL02 RABO 0300 0652 64</ns2:IBAN></ns2:Id>
+        <ns2:Ccy>EUR</ns2:Ccy>
+      </ns2:Acct>
+      <ns2:Bal>
+        <ns2:Tp><ns2:CdOrPrtry><ns2:Cd>CLAV</ns2:Cd></ns2:CdOrPrtry></ns2:Tp>
+        <ns2:Amt Ccy='EUR'>10250.00</ns2:Amt>
+        <ns2:CdtDbtInd>CRDT</ns2:CdtDbtInd>
+        <ns2:Dt><ns2:Dt>2026-11-02</ns2:Dt></ns2:Dt>
+      </ns2:Bal>
+      <ns2:Ntry>
+        <ns2:NtryRef>1</ns2:NtryRef>
+        <ns2:Amt Ccy="EUR">250.00</ns2:Amt>
+        <ns2:CdtDbtInd>CRDT</ns2:CdtDbtInd>
+        <ns2:Sts><ns2:Cd>BOOK</ns2:Cd></ns2:Sts>
+        <ns2:BookgDt><ns2:DtTm>2026-11-01T23:30:00Z</ns2:DtTm></ns2:BookgDt>
+        <ns2:ValDt><ns2:Dt>2026-11-02</ns2:Dt></ns2:ValDt>
+        <ns2:AcctSvcrRef>SAV-0001</ns2:AcctSvcrRef>
+        <ns2:BkTxCd><ns2:Domn><ns2:Cd>PMNT</ns2:Cd><ns2:Fmly><ns2:Cd>RCDT</ns2:Cd><ns2:SubFmlyCd>ESCT</ns2:SubFmlyCd></ns2:Fmly></ns2:Domn></ns2:BkTxCd>
+        <ns2:NtryDtls>
+          <ns2:TxDtls>
+            <ns2:Refs><ns2:EndToEndId>NOTPROVIDED</ns2:EndToEndId></ns2:Refs>
+            <ns2:Amt Ccy="EUR">250.00</ns2:Amt>
+            <ns2:CdtDbtInd>CRDT</ns2:CdtDbtInd>
+            <ns2:RltdPties>
+              <ns2:Dbtr><ns2:Pty><ns2:Nm>A. Voorbeeld</ns2:Nm></ns2:Pty></ns2:Dbtr>
+              <ns2:DbtrAcct><ns2:Id><ns2:IBAN>NL00RABO0123456789</ns2:IBAN></ns2:Id></ns2:DbtrAcct>
+            </ns2:RltdPties>
+            <ns2:RmtInf><ns2:Ustrd>Sparen</ns2:Ustrd></ns2:RmtInf>
+          </ns2:TxDtls>
+        </ns2:NtryDtls>
+      </ns2:Ntry>
+    </ns2:Stmt>
+    <ns2:Stmt>
+      <ns2:Id>STMT-ABN-1</ns2:Id>
+      <ns2:Acct>
+        <ns2:Id><ns2:IBAN>NL91ABNA0417164300</ns2:IBAN></ns2:Id>
+      </ns2:Acct>
+      <ns2:Bal>
+        <ns2:Tp><ns2:CdOrPrtry><ns2:Cd>CLBD</ns2:Cd></ns2:CdOrPrtry></ns2:Tp>
+        <ns2:Amt Ccy="EUR">12.50</ns2:Amt>
+        <ns2:CdtDbtInd>DBIT</ns2:CdtDbtInd>
+        <ns2:Dt><ns2:DtTm>2026-11-02T23:59:59+01:00</ns2:DtTm></ns2:Dt>
+      </ns2:Bal>
+      <ns2:Ntry>
+        <ns2:Amt Ccy="EUR">12.50</ns2:Amt>
+        <ns2:CdtDbtInd>DBIT</ns2:CdtDbtInd>
+        <ns2:Sts><ns2:Cd>PDNG</ns2:Cd></ns2:Sts>
+        <ns2:BookgDt><ns2:Dt>2026-11-02</ns2:Dt></ns2:BookgDt>
+        <ns2:AcctSvcrRef>ABN-P-1</ns2:AcctSvcrRef>
+        <ns2:NtryDtls>
+          <ns2:TxDtls>
+            <ns2:Refs><ns2:MndtId>MANDAAT-0002</ns2:MndtId></ns2:Refs>
+            <ns2:RltdPties>
+              <ns2:Cdtr>
+                <ns2:Pty>
+                  <ns2:Nm>Voorbeeld Parkeerbedrijf</ns2:Nm>
+                  <ns2:Id><ns2:PrvtId><ns2:Othr><ns2:Id>NL00ZZZ000000000002</ns2:Id><ns2:SchmeNm><ns2:Prtry>SEPA</ns2:Prtry></ns2:SchmeNm></ns2:Othr></ns2:PrvtId></ns2:Id>
+                </ns2:Pty>
+              </ns2:Cdtr>
+            </ns2:RltdPties>
+            <ns2:RmtInf><ns2:Ustrd>Parkeervergunning november</ns2:Ustrd></ns2:RmtInf>
+          </ns2:TxDtls>
+        </ns2:NtryDtls>
+      </ns2:Ntry>
+      <ns2:Ntry>
+        <ns2:Amt Ccy="EUR">0.00</ns2:Amt>
+        <ns2:CdtDbtInd>CRDT</ns2:CdtDbtInd>
+        <ns2:Sts><ns2:Cd>INFO</ns2:Cd></ns2:Sts>
+        <ns2:BookgDt><ns2:Dt>2026-11-02</ns2:Dt></ns2:BookgDt>
+        <ns2:AddtlNtryInf>Informatieve melding</ns2:AddtlNtryInf>
+      </ns2:Ntry>
+    </ns2:Stmt>
+  </ns2:BkToCstmrStmt>
+</ns2:Document>

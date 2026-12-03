@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  LaunchAgent for the Finance App. Rendered by scripts/install-launchd.sh into
+  ~/Library/LaunchAgents/nl.finance-app.plist. Placeholders: __APP_DIR__, __NODE__, __LOG_DIR__.
+  Do not edit the rendered copy by hand: rerun the install script instead.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>nl.finance-app</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>__NODE__</string>
+    <string>--env-file-if-exists=.env</string>
+    <string>server/server.ts</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>__APP_DIR__</string>
+
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>10</integer>
+  <key>ProcessType</key>
+  <string>Interactive</string>
+
+  <key>StandardOutPath</key>
+  <string>__LOG_DIR__/finance-app.log</string>
+  <key>StandardErrorPath</key>
+  <string>__LOG_DIR__/finance-app.err.log</string>
+
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>NODE_ENV</key>
+    <string>production</string>
+    <key>TZ</key>
+    <string>Europe/Amsterdam</string>
+  </dict>
+</dict>
+</plist>

@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic CAMT.053.001.02 statement for tests. All names and references are fictional. -->
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <BkToCstmrStmt>
+    <GrpHdr>
+      <MsgId>TEST-0001</MsgId>
+      <CreDtTm>2026-10-31T06:00:00+01:00</CreDtTm>
+    </GrpHdr>
+    <Stmt>
+      <Id>STMT-2026-10-30</Id>
+      <ElctrncSeqNb>1</ElctrncSeqNb>
+      <CreDtTm>2026-10-31T06:00:00+01:00</CreDtTm>
+      <Acct>
+        <Id><IBAN>NL00RABO0123456789</IBAN></Id>
+        <Ccy>EUR</Ccy>
+      </Acct>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="EUR">1000.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt><Dt>2026-10-30</Dt></Dt>
+      </Bal>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>CLAV</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="EUR">2900.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt><Dt>2026-10-30</Dt></Dt>
+      </Bal>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="EUR">2987.79</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt><Dt>2026-10-30</Dt></Dt>
+      </Bal>
+      <!-- 1: incoming salary (CRDT: the counterparty is the debtor) -->
+      <Ntry>
+        <Amt Ccy="EUR">2500.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-10-30</Dt></BookgDt>
+        <ValDt><Dt>2026-10-30</Dt></ValDt>
+        <AcctSvcrRef>REF-0001</AcctSvcrRef>
+        <BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RCDT</Cd><SubFmlyCd>ESCT</SubFmlyCd></Fmly></Domn></BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><EndToEndId>E2E-0001</EndToEndId></Refs>
+            <RltdPties>
+              <Dbtr><Nm>Voorbeeld Werkgever BV</Nm></Dbtr>
+              <DbtrAcct><Id><IBAN>NL91 ABNA 0417 1643 00</IBAN></Id></DbtrAcct>
+              <Cdtr><Nm>A. Voorbeeld</Nm></Cdtr>
+              <CdtrAcct><Id><IBAN>NL00RABO0123456789</IBAN></Id></CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>Salaris</Ustrd>
+              <Ustrd>oktober 2026</Ustrd>
+            </RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <!-- 2: SEPA direct debit (DBIT: the counterparty is the creditor) -->
+      <Ntry>
+        <Amt Ccy="EUR">89.00</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-10-30</Dt></BookgDt>
+        <ValDt><Dt>2026-10-30</Dt></ValDt>
+        <AcctSvcrRef>REF-0002</AcctSvcrRef>
+        <BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RDDT</Cd><SubFmlyCd>ESDD</SubFmlyCd></Fmly></Domn></BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>NOTPROVIDED</EndToEndId>
+              <MndtId>MANDAAT-0001</MndtId>
+            </Refs>
+            <RltdPties>
+              <Dbtr><Nm>A. Voorbeeld</Nm></Dbtr>
+              <DbtrAcct><Id><IBAN>NL00RABO0123456789</IBAN></Id></DbtrAcct>
+              <Cdtr>
+                <Nm>Fictief Energie BV</Nm>
+                <Id><PrvtId><Othr><Id>NL00ZZZ000000000001</Id><SchmeNm><Prtry>SEPA</Prtry></SchmeNm></Othr></PrvtId></Id>
+              </Cdtr>
+              <CdtrAcct><Id><IBAN>NL91ABNA0417164300</IBAN></Id></CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd><![CDATA[Termijn <oktober> & meer]]></Ustrd>
+              <Strd><CdtrRefInf><Ref>1234567890123456</Ref></CdtrRefInf></Strd>
+            </RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <!-- 3: batch entry; every TxDtls has its own amount, so it is split -->
+      <Ntry>
+        <Amt Ccy="EUR">300.00</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-10-30</Dt></BookgDt>
+        <ValDt><Dt>2026-10-30</Dt></ValDt>
+        <AcctSvcrRef>REF-0003</AcctSvcrRef>
+        <BkTxCd><Prtry><Cd>BTCH</Cd><Issr>TESTBANK</Issr></Prtry></BkTxCd>
+        <NtryDtls>
+          <Btch><NbOfTxs>2</NbOfTxs></Btch>
+          <TxDtls>
+            <Refs><EndToEndId>E2E-B1</EndToEndId></Refs>
+            <AmtDtls><TxAmt><Amt Ccy="EUR">100.00</Amt></TxAmt></AmtDtls>
+            <RltdPties>
+              <Cdtr><Nm>Voorbeeld Verhuur</Nm></Cdtr>
+              <CdtrAcct><Id><IBAN>NL91ABNA0417164300</IBAN></Id></CdtrAcct>
+            </RltdPties>
+            <RmtInf><Ustrd>Huur garagebox</Ustrd></RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs><AcctSvcrRef>REF-0003-B</AcctSvcrRef><EndToEndId>E2E-B2</EndToEndId></Refs>
+            <AmtDtls><TxAmt><Amt Ccy="EUR">200.00</Amt></TxAmt></AmtDtls>
+            <RltdPties>
+              <Cdtr><Nm>Voorbeeld Opslag</Nm></Cdtr>
+              <CdtrAcct><Id><IBAN>NL91ABNA0417164300</IBAN></Id></CdtrAcct>
+            </RltdPties>
+            <RmtInf><Ustrd>Opslag oktober</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <!-- 4: batch entry without individual amounts: one transaction -->
+      <Ntry>
+        <Amt Ccy="EUR">50.00</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-10-30</Dt></BookgDt>
+        <AcctSvcrRef>REF-0004</AcctSvcrRef>
+        <AddtlNtryInf>Verzamelbetaling 2 posten</AddtlNtryInf>
+        <NtryDtls>
+          <TxDtls>
+            <RltdPties><Cdtr><Nm>Voorbeeld Club</Nm></Cdtr></RltdPties>
+            <RmtInf><Ustrd>Contributie A</Ustrd></RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <RltdPties><Cdtr><Nm>Voorbeeld Club</Nm></Cdtr></RltdPties>
+            <RmtInf><Ustrd>Contributie B</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <!-- 5: card payment in a foreign currency, no bank reference -->
+      <Ntry>
+        <Amt Ccy="EUR">58.96</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-10-30</Dt></BookgDt>
+        <ValDt><Dt>2026-10-29</Dt></ValDt>
+        <BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>CCRD</Cd><SubFmlyCd>POSD</SubFmlyCd></Fmly></Domn></BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <AmtDtls>
+              <InstdAmt>
+                <Amt Ccy="USD">64.25</Amt>
+                <CcyXchg><SrcCcy>USD</SrcCcy><TrgtCcy>EUR</TrgtCcy><XchgRate>1.0897</XchgRate></CcyXchg>
+              </InstdAmt>
+              <TxAmt><Amt Ccy="EUR">58.96</Amt></TxAmt>
+            </AmtDtls>
+            <RltdPties><Cdtr><Nm>Example Hotel Group</Nm></Cdtr></RltdPties>
+            <RmtInf><Ustrd>EXAMPLE HOTEL GROUP NEW YORK</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <!-- 6 + 7: two identical coffees without a bank reference -->
+      <Ntry>
+        <Amt Ccy="EUR">3.50</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-10-30</Dt></BookgDt>
+        <NtryDtls><TxDtls><RltdPties><Cdtr><Nm>Voorbeeld Koffiebar</Nm></Cdtr></RltdPties><RmtInf><Ustrd>Koffie</Ustrd></RmtInf></TxDtls></NtryDtls>
+      </Ntry>
+      <Ntry>
+        <Amt Ccy="EUR">3.50</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-10-30</Dt></BookgDt>
+        <NtryDtls><TxDtls><RltdPties><Cdtr><Nm>Voorbeeld Koffiebar</Nm></Cdtr></RltdPties><RmtInf><Ustrd>Koffie</Ustrd></RmtInf></TxDtls></NtryDtls>
+      </Ntry>
+      <!-- 8: entities -->
+      <Ntry>
+        <Amt Ccy="EUR">7.25</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-10-30</Dt></BookgDt>
+        <AcctSvcrRef>REF-0008</AcctSvcrRef>
+        <NtryDtls>
+          <TxDtls>
+            <RltdPties><Cdtr><Nm>Caf&#233; Voorbeeld &amp; Zn</Nm></Cdtr></RltdPties>
+            <RmtInf><Ustrd>Lunch &lt;2 pers.&gt; &quot;zakelijk&quot; &apos;ok&apos; &#x20AC;7,25</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+    </Stmt>
+    <Stmt>
+      <Id>STMT-2026-10-31</Id>
+      <ElctrncSeqNb>2</ElctrncSeqNb>
+      <Acct>
+        <Id><IBAN>NL00RABO0123456789</IBAN></Id>
+        <Ccy>EUR</Ccy>
+      </Acct>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="EUR">2984.80</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt><Dt>2026-10-31</Dt></Dt>
+      </Bal>
+      <!-- repeated from the previous statement: an in-file duplicate -->
+      <Ntry>
+        <Amt Ccy="EUR">2500.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-10-30</Dt></BookgDt>
+        <ValDt><Dt>2026-10-30</Dt></ValDt>
+        <AcctSvcrRef>REF-0001</AcctSvcrRef>
+        <BkTxCd><Domn><Cd>PMNT</Cd><Fmly><Cd>RCDT</Cd><SubFmlyCd>ESCT</SubFmlyCd></Fmly></Domn></BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><EndToEndId>E2E-0001</EndToEndId></Refs>
+            <RltdPties>
+              <Dbtr><Nm>Voorbeeld Werkgever BV</Nm></Dbtr>
+              <DbtrAcct><Id><IBAN>NL91 ABNA 0417 1643 00</IBAN></Id></DbtrAcct>
+            </RltdPties>
+            <RmtInf><Ustrd>Salaris</Ustrd><Ustrd>oktober 2026</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <Amt Ccy="EUR">0.01</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-10-31</Dt></BookgDt>
+        <AcctSvcrRef>REF-0009</AcctSvcrRef>
+        <AddtlNtryInf>Rente</AddtlNtryInf>
+      </Ntry>
+      <!-- the same bank reference twice with different content: both are kept -->
+      <Ntry>
+        <Amt Ccy="EUR">1.00</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-10-31</Dt></BookgDt>
+        <AcctSvcrRef>REF-0010</AcctSvcrRef>
+        <AddtlNtryInf>Kosten 1</AddtlNtryInf>
+      </Ntry>
+      <Ntry>
+        <Amt Ccy="EUR">2.00</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>BOOK</Sts>
+        <BookgDt><Dt>2026-10-31</Dt></BookgDt>
+        <AcctSvcrRef>REF-0010</AcctSvcrRef>
+        <AddtlNtryInf>Kosten 2</AddtlNtryInf>
+      </Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>

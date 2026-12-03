@@ -1,0 +1,11 @@
+﻿Portefeuille;Titel;Datum;Opdracht;Aantal/Bedrag €;Koers;Valuta;Valutakosten €;Waarde €;Mutatie-bedrag €;ISIN code;Tijd;Beurs
+1234567;Voorbeeld Wereld Indexfonds;04-01-2021;Koop Internet;10;75,12;EUR;0,00;751,20;-751,20;NL0000000019;09:31;Euronext Amsterdam
+1234567;Tarieven en services;04-01-2021;Tarieven en services;;;;;;-1,00
+1234567;Voorbeeld Wereld Indexfonds;15-03-2021;Contant dividend;10;;EUR;;12,34;12,34;NL0000000019
+1234567;Voorbeeld Wereld Indexfonds;15-03-2021;Dividendbelasting;;;EUR;;1,85;-1,85;NL0000000019
+1234567;Voorbeeld Certificaten;01-04-2021;Koop Internet;1.000,00;101,50;EUR;0,00;1.015,00;-1.015,00;NL0000000035;10:02;Euronext Amsterdam
+1234567;Voorbeeld Wereld Indexfonds;01-06-2021;Verkoop Internet;-5;80,00;EUR;0,00;400,00;400,00;NL0000000019;14:45;Euronext Amsterdam
+1234567;Rente;30-06-2021;Rente;;;;;;0,12
+1234567;Voorbeeld Wereld Indexfonds;01-07-2021;Koop Internet;2;81,00;EUR;0,00;162,00;-162,00;NL0000000019;09:00;Euronext Amsterdam
+1234567;Voorbeeld Wereld Indexfonds;01-07-2021;Koop Internet;2;81,00;EUR;0,00;162,00;-162,00;NL0000000019;09:00;Euronext Amsterdam
+1234567;Storting;02-07-2021;Storting;;;;;;500,00

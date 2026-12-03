@@ -1,0 +1,5 @@
+﻿Portefeuille;Titel;Datum;Opdracht;Aantal/Bedrag €;Koers;Valuta;Valutakosten €;Waarde €;Mutatie-bedrag €;Transactiekosten €;ISIN code;Tijd;Beurs
+7654321;Voorbeeld Wereld Indexfonds;09-01-2023;Koop Internet;3;90,50;EUR;0,00;271,50;-273,50;2,00;NL0000000019;09:15;Euronext Amsterdam
+7654321;Voorbeeld Obligatiefonds;10-01-2023;Koop Internet;12,5;10,02;EUR;0,00;125,25;-125,25;0,00;IE0000000077;11:20;Euronext Amsterdam
+7654321;Tarieven en services;31-03-2023;Tarieven en services;;;;;;-3,75
+7654321;Voorbeeld Wereld Indexfonds;15-06-2023;Contant dividend;3;;EUR;;1,11;1,11;;NL0000000019
