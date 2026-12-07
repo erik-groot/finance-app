@@ -1,0 +1,52 @@
+<!-- Split editor (docs/SPLITS.md): pushed page inside the transaction sheet, large detent (the list recedes behind it).
+     Esso receipt: fuel + groceries, split over two existing categories. Split parts are "delen"; "regel" only means the rule
+     that "Onthoud deze verdeling" creates. Edit sheet: "Gereed" in the header. -->
+<div class="sheet-scrim"></div>
+<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">
+  <div class="sheet-grabber"></div>
+  <header class="sheet-head">
+    <a class="btn-round hit" href="transactie.html" aria-label="Terug naar transactie"><svg class="i"><use href="#i-chev-l"/></svg></a>
+    <h2 class="sheet-title" id="sh-t">Splitsen</h2>
+    <button class="btn btn-sm btn-ink hit">Gereed</button>
+  </header>
+  <div class="sheet-body">
+    <section class="card split-sum">
+      <div class="sum-top"><span class="sum-payee">Esso</span><span class="sum-amt amt">€&nbsp;-38,35</span></div>
+      <p class="sum-meta">Zondag 15 november · Betaal</p>
+      <div class="alloc" role="img" aria-label="Verdeling: Brandstof 65%, Boodschappen 35%">
+        <i style="flex:25;--cat-fill-l:#9D784D;--cat-fill-d:#CAA377"></i><i style="flex:13.35;--cat-fill-l:#5F8D68;--cat-fill-d:#89B992"></i>
+      </div>
+      <div class="sum-rest">
+        <span class="rest-ok"><svg class="i"><use href="#i-check-c"/></svg>Alles verdeeld</span>
+        <span class="amt amt-zero">€&nbsp;0,00</span>
+      </div>
+    </section>
+
+    <div class="sh-sec"><h3>Verdeling</h3><span>2 delen</span></div>
+    <section class="card split-lines">
+      <div class="sline" style="--cat-tile-l:#FEEDDB;--cat-tile-d:#382B1D">
+        <span class="tile">⛽️</span>
+        <button class="sline-cat"><span class="sline-name">Brandstof</span><span class="sline-meta amt">65%</span></button>
+        <span class="field-sm amt" role="textbox" aria-label="Bedrag Brandstof"><span class="cur">€</span>-25,00</span>
+      </div>
+      <div class="sline" style="--cat-tile-l:#E3F6E6;--cat-tile-d:#233226">
+        <span class="tile">🛒</span>
+        <button class="sline-cat"><span class="sline-name">Boodschappen</span><span class="sline-meta amt">35%</span></button>
+        <span class="field-sm amt" role="textbox" aria-label="Bedrag Boodschappen"><span class="cur">€</span>-13,35</span>
+      </div>
+      <button class="sline-add"><span class="add-ico"><svg class="i"><use href="#i-plus"/></svg></span>Deel toevoegen</button>
+    </section>
+    <p class="list-foot">Tik op een categorie om die te wijzigen. Het laatste deel vult het restbedrag aan.</p>
+
+    <section class="card list remember">
+      <label class="lrow">
+        <span class="tile tile-neutral lrow-tile"><svg class="i"><use href="#i-rules"/></svg></span>
+        <span class="lrow-text"><span class="lrow-title">Onthoud deze verdeling</span><span class="lrow-sub">voor Esso</span></span>
+        <span class="switch"><input type="checkbox" aria-label="Onthoud deze verdeling voor Esso"><i></i></span>
+      </label>
+    </section>
+    <p class="list-foot">Maakt een regel: volgende betalingen aan Esso worden dan vanzelf verdeeld (<span class="amt">65 · 35%</span>).</p>
+
+    <button class="btn btn-destructive btn-block unsplit">Splitsing opheffen</button>
+  </div>
+</section>

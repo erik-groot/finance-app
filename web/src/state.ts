@@ -69,6 +69,23 @@ export function setHideAmountsLocal(v: boolean): void {
   document.documentElement.classList.toggle('privacy', v);
 }
 
+// ---------- glass appearance (Instellingen › Weergave › Glas) ----------
+
+export type GlassMode = 'helder' | 'getint' | 'uit';
+export const GLASS_MODES: GlassMode[] = ['helder', 'getint', 'uit'];
+const LS_GLASS = 'fin.glass';
+const asGlassMode = (v: string | null | undefined): GlassMode => (v === 'getint' || v === 'uit' ? v : 'helder');
+
+/** Per-device glass mode. index.html sets <html data-glass> from the same key before first paint. */
+export const glassMode = signal<GlassMode>(asGlassMode(lsGet(LS_GLASS)));
+
+export function setGlassMode(mode: GlassMode): void {
+  const m = asGlassMode(mode);
+  glassMode.value = m;
+  lsSet(LS_GLASS, m);
+  document.documentElement.dataset.glass = m;
+}
+
 // ---------- offline / cached data ----------
 
 /** Set when the last API response came from the service worker cache. */

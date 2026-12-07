@@ -203,6 +203,10 @@ export interface DashboardResponse {
     change30dCents: number;
     changeYtdCents: number;
     byType: Array<{ type: AccountType; cents: number }>;
+    /** Oldest snapshot or booked transaction of a net-worth account (null = no data). The 30-day and year-to-date
+     *  changes only mean something when the history reaches back that far. An account that is tracked from a
+     *  later date adds nothing to a change before that date (see NetWorthReport). */
+    firstDataDate: string | null;
   };
   netWorthSeries: NetWorthPoint[]; // daily, last 365 days (or since first data)
   currentMonth: MonthTotals & { savingsRate: number | null; expenseVsAvgPct: number | null };
@@ -212,6 +216,20 @@ export interface DashboardResponse {
   uncategorizedCount: number;
   accounts: AccountSummary[];
   alerts: Alert[];
+  pace: DashboardPace;
+}
+
+/** Overzicht month card: cumulative spending per day (pace chart, same classification as the monthly totals). */
+export interface DashboardPace {
+  month: string;                   // the current month 'YYYY-MM'
+  daysInMonth: number;
+  current: number[];               // cumulative expense (cents >= 0) at the end of day 1 … today's day
+  previousMonth: string;
+  /** Cumulative expense at the end of every day of the previous month; null when the history does not cover it. */
+  previous: number[] | null;
+  /** Largest income transaction of the current month (cents = its income lines, count = number of income
+   *  transactions), or null. A refund in an expense category is not income, also when it is split. */
+  topIncome: { payee: string; date: string; cents: number; count: number } | null;
 }
 
 // GET /api/accounts -> AccountSummary[]
@@ -338,12 +356,17 @@ export interface CategoryReport {
 }
 
 // GET /api/reports/networth?from=&to=&interval=day|week|month -> NetWorthReport
+// An investment account counts at its first snapshot value on dates before that snapshot (it is not yet tracked
+// there, and must not look like growth when the tracking starts); `firstDate` says where its own data begins.
 export interface NetWorthReport {
-  accounts: Array<{ id: number; name: string; type: AccountType; color: string | null }>;
+  /** `firstDate`: the account's oldest snapshot or booked transaction (investment: oldest snapshot); null = none. */
+  accounts: Array<{ id: number; name: string; type: AccountType; color: string | null; firstDate: string | null }>;
   points: Array<NetWorthPoint & { byAccount: Record<string, number> }>;
 }
 
 // GET /api/reports/payees?from=&to=&limit=20 -> { rows: Array<{ payee: string; cents: number; count: number; categoryName: string | null }> }
+// categoryName: the payee's main category, only when it covers at least half of the money paid to that payee
+// (uncategorised payments included); otherwise null.
 export interface PayeeReport { rows: Array<{ payee: string; cents: number; count: number; categoryName: string | null }> }
 
 // GET /api/reports/recurring -> RecurringReport  (detected subscriptions / fixed costs)
@@ -352,7 +375,8 @@ export interface RecurringItem {
   payee: string;
   categoryName: string | null;
   cadence: 'weekly' | 'monthly' | 'quarterly' | 'yearly';
-  averageCents: number;            // signed (negative = expense)
+  averageCents: number;            // signed (negative = expense); mean of the charges in the window
+  currentCents: number;            // signed; best estimate of the next charge (the new price after a change)
   lastDate: string;
   nextExpectedDate: string;
   occurrences: number;

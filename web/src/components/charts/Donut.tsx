@@ -1,27 +1,114 @@
-// Donut (part-to-whole at a glance, ≤ 6 slices incl. "Overig") and a ranked bar list that carries
-// the exact values, so the donut never has to be read precisely.
-import type { ComponentChildren, JSX } from 'preact';
-import { useState } from 'preact/hooks';
+// Donuts (part-to-whole at a glance). The ranked list with exact values lives in the views (.rank-row).
+// Calm category fills only (DESIGN.md §2): a slice gets the stored colour's calm fill through --cat-fill-l/-d,
+// the rest slice ("Overige categorieën") is neutral (--bar-spent) and the money without a category is its own
+// hatched neutral slice ("Zonder categorie"), so it is never mistaken for a category or hidden in the rest.
+// 2px paper gaps between slices. No raw hex, no dots.
+// - DonutChart: the report donut with direct labels (name + share, leader lines) and a centre figure.
+// - Donut: compact donut with a centre readout (hover/focus a slice), for small cards.
+import type { JSX } from 'preact';
+import { useId, useState } from 'preact/hooks';
 import { formatCents } from '../../../../shared/money.ts';
+import { useWidth } from '../../hooks.ts';
+import { categoryVars, OTHER_COLOR, parseHex, splitEmoji } from '../../lib/colors.ts';
 import { fmtPct } from '../../lib/format.ts';
+import { donutArcs, donutItems, fitCenter, layoutDonut, OTHER_KEY, ringPath, type DonutItem } from './logic.ts';
+
+export type { DonutItem } from './logic.ts';
+
+/** Fill for a slice/bar: calm category vars for a stored hex; neutral for the rest slice; other CSS colours as given. */
+function fillStyle(color: string | null | undefined): { cls: string; style?: Record<string, string> } {
+  if (!color || color === OTHER_COLOR) return { cls: 'sl sl-rest' };
+  if (parseHex(color)) return { cls: 'sl', style: categoryVars(color) };
+  return { cls: 'sl sl-css', style: { fill: color } };
+}
+
+/** Share label: whole percent, '<1%' for tiny non-zero shares. */
+function share(v: number, total: number): string {
+  if (total <= 0) return '–';
+  const r = v / total;
+  return r > 0 && r < 0.005 ? '<1%' : fmtPct(r);
+}
+
+// ---------- report donut with direct labels ----------
+
+/**
+ * Donut with direct labels: at most `maxNamed` named slices (largest first from 12 o'clock, similar hues never
+ * side by side), the money without a category as its own hatched slice ("Zonder categorie") and the smaller
+ * categories together as "Overige categorieën". role="img" with a summary label, plus a screen-reader table of
+ * every slice.
+ */
+export function DonutChart(props: {
+  items: DonutItem[];
+  label: string;
+  /**
+   * Centre figure (money) and the line under it, e.g. '€ 3.086,54' / 'per maand'. `short` is the same figure
+   * without cents ('€ 3.087'), used when the full one does not fit inside the ring.
+   */
+  center?: { value: string; short?: string; sub: string };
+  maxNamed?: number;
+  maxR?: number;
+}): JSX.Element {
+  const [ref, width] = useWidth<HTMLDivElement>(326);
+  const hatchId = `dn-hatch-${useId().replace(/[^\w-]/g, '')}`;
+  const slices = donutItems(props.items, props.maxNamed ?? 6);
+  const total = slices.reduce((s, x) => s + x.value, 0);
+  const arcs = donutArcs(slices.map((s) => s.value));
+  const L = layoutDonut(slices.map((s, i) => ({ name: s.label, pct: share(s.value, total), mid: arcs[i].mid })), width, { maxR: props.maxR });
+  const summary = slices.map((s) => `${s.label} ${share(s.value, total)}`).join(', ');
+  const c = props.center;
+  const centre = c ? fitCenter(c.short && c.short !== c.value ? [c.value, c.short] : [c.value], L.r0) : null;
+  return (
+    <div class="chart donut-chart" ref={ref}>
+      {total <= 0 ? (
+        <div class="chart-empty" style={{ height: '160px' }}>Geen bedragen in deze periode</div>
+      ) : (
+        <svg class="chart-svg donut" width={width} height={L.height} role="img" aria-label={`${props.label}: ${summary}.`}>
+          {slices.some((s) => s.uncategorised) && (
+            <defs>
+              {/* hatch for "Zonder categorie": neutral stripes on the paper, like the dashed "?" tile */}
+              <pattern id={hatchId} class="dn-hatch" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
+                <rect class="dn-hatch-bg" width="6" height="6" />
+                <rect class="dn-hatch-line" width="3" height="6" />
+              </pattern>
+            </defs>
+          )}
+          {slices.map((s, i) => {
+            const { cls, style } = s.uncategorised
+              ? { cls: 'sl sl-none', style: { fill: `url(#${hatchId})` } }
+              : fillStyle(s.key === OTHER_KEY ? null : s.color);
+            const a = arcs[i];
+            if (a.a1 - a.a0 <= 0) return null;
+            return <path key={s.key} class={cls} style={style} d={ringPath(L.cx, L.cy, L.r0, L.r1, a.a0, a.a1)}><title>{`${s.label}: ${share(s.value, total)}`}</title></path>;
+          })}
+          {L.labels.map((l, i) => (
+            <g key={slices[i].key} aria-hidden="true">
+              <polyline class="lead" points={l.lead.map((p) => `${Math.round(p[0] * 10) / 10},${Math.round(p[1] * 10) / 10}`).join(' ')} />
+              {l.lines.map((ln, k) => <text key={k} class="dl-name" x={l.x} y={ln.y} text-anchor={l.side === 'r' ? 'start' : 'end'}>{ln.text}</text>)}
+              <text class="dl-pct" x={l.x} y={l.pctY} text-anchor={l.side === 'r' ? 'start' : 'end'}>{share(slices[i].value, total)}</text>
+            </g>
+          ))}
+          {c && centre && (
+            <g aria-hidden="true">
+              <text class="dn-num amt" x={L.cx} y={L.cy + 1} text-anchor="middle" style={centre.px === 15 ? undefined : { fontSize: `${centre.px}px` }}>{centre.text}</text>
+              <text class="dn-sub" x={L.cx} y={L.cy + 17} text-anchor="middle">{c.sub}</text>
+            </g>
+          )}
+        </svg>
+      )}
+      <table class="sr-only">
+        <caption>{props.label}</caption>
+        <thead><tr><th scope="col">Naam</th><th scope="col">Bedrag</th><th scope="col">Aandeel</th></tr></thead>
+        <tbody>
+          {slices.map((s) => <tr key={s.key}><td>{s.label}</td><td>{formatCents(s.value)}</td><td>{share(s.value, total)}</td></tr>)}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ---------- compact donut ----------
 
 export interface Slice { key: string; label: string; color: string; value: number }
-
-function polar(cx: number, cy: number, r: number, a: number): [number, number] {
-  return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
-}
-
-function arcPath(cx: number, cy: number, r0: number, r1: number, a0: number, a1: number): string {
-  const sweep = Math.min(a1 - a0, Math.PI * 2 - 1e-4);
-  const end = a0 + sweep;
-  const large = sweep > Math.PI ? 1 : 0;
-  const [x0, y0] = polar(cx, cy, r1, a0);
-  const [x1, y1] = polar(cx, cy, r1, end);
-  const [x2, y2] = polar(cx, cy, r0, end);
-  const [x3, y3] = polar(cx, cy, r0, a0);
-  const f = (n: number) => n.toFixed(2);
-  return `M${f(x0)},${f(y0)}A${r1},${r1} 0 ${large} 1 ${f(x1)},${f(y1)}L${f(x2)},${f(y2)}A${r0},${r0} 0 ${large} 0 ${f(x3)},${f(y3)}Z`;
-}
 
 export function Donut(props: { slices: Slice[]; size?: number; totalLabel?: string; label: string }): JSX.Element {
   const size = props.size ?? 168;
@@ -31,49 +118,43 @@ export function Donut(props: { slices: Slice[]; size?: number; totalLabel?: stri
   const cy = size / 2;
   const r1 = size / 2 - 2;
   const r0 = r1 - Math.max(14, size * 0.13);
-  let a = -Math.PI / 2;
-  const arcs = props.slices.map((s) => {
-    const sweep = total > 0 ? (Math.max(0, s.value) / total) * Math.PI * 2 : 0;
-    const out = { s, a0: a, a1: a + sweep };
-    a += sweep;
-    return out;
-  });
+  const arcs = donutArcs(props.slices.map((s) => s.value));
   const cur = active !== null ? props.slices[active] : null;
 
   return (
-    <div class="donut" style={{ width: `${size}px`, height: `${size}px` }}>
-      <svg width={size} height={size} role="img" aria-label={props.label}>
+    <div class="donut-compact" style={{ width: `${size}px`, height: `${size}px` }}>
+      <svg class="donut" width={size} height={size} role="img" aria-label={props.label}>
         {total <= 0 ? (
-          <circle cx={cx} cy={cy} r={(r0 + r1) / 2} fill="none" stroke="var(--track)" stroke-width={r1 - r0} />
+          <circle cx={cx} cy={cy} r={(r0 + r1) / 2} fill="none" stroke="var(--sunken)" stroke-width={r1 - r0} />
         ) : (
-          arcs.map(({ s, a0, a1 }, i) =>
-            a1 - a0 <= 0 ? null : (
+          props.slices.map((s, i) => {
+            const { a0, a1 } = arcs[i];
+            if (a1 - a0 <= 0) return null;
+            const { cls, style } = fillStyle(s.color);
+            return (
               <path
                 key={s.key}
-                d={arcPath(cx, cy, r0, r1, a0, a1)}
-                fill={s.color}
-                stroke="var(--surface)"
-                stroke-width="2"
-                stroke-linejoin="round"
-                class={active !== null && active !== i ? 'slice is-dim' : 'slice'}
+                d={ringPath(cx, cy, r0, r1, a0, a1)}
+                class={`${cls} slice${active !== null && active !== i ? ' is-dim' : ''}`}
+                style={style}
                 tabIndex={0}
-                aria-label={`${s.label}: ${formatCents(s.value)}, ${fmtPct(s.value / total)}`}
+                aria-label={`${s.label}: ${formatCents(s.value)}, ${share(s.value, total)}`}
                 onPointerEnter={(e) => { if (e.pointerType === 'mouse') setActive(i); }}
                 onPointerLeave={(e) => { if (e.pointerType === 'mouse') setActive(null); }}
                 onClick={() => setActive(active === i ? null : i)}
                 onFocus={() => setActive(i)}
                 onBlur={() => setActive(null)}
               />
-            ),
-          )
+            );
+          })
         )}
       </svg>
       <div class="donut-center" aria-hidden="true">
         {cur ? (
           <>
-            <span class="donut-label">{cur.label}</span>
+            <span class="donut-label">{splitEmoji(cur.label).label}</span>
             <span class="donut-value amt">{formatCents(cur.value, { compact: true })}</span>
-            <span class="donut-label">{total > 0 ? fmtPct(cur.value / total) : ''}</span>
+            <span class="donut-label">{share(cur.value, total)}</span>
           </>
         ) : (
           <>
@@ -86,43 +167,3 @@ export function Donut(props: { slices: Slice[]; size?: number; totalLabel?: stri
   );
 }
 
-export interface BarListRow {
-  key: string;
-  label: string;
-  sublabel?: ComponentChildren;    // may contain <Amount> (blurred in privacy mode)
-  color?: string | null;
-  cents: number;                  // positive magnitude
-  href?: string;
-}
-
-/** Ranked horizontal bars with the value and share at the end of each row. */
-export function BarList(props: { rows: BarListRow[]; total?: number; showShare?: boolean; max?: number }): JSX.Element {
-  const rows = props.max ? props.rows.slice(0, props.max) : props.rows;
-  const top = Math.max(1, ...props.rows.map((r) => r.cents));
-  const total = props.total ?? props.rows.reduce((s, r) => s + r.cents, 0);
-  return (
-    <ul class="barlist">
-      {rows.map((r) => {
-        const inner = (
-          <>
-            <div class="barlist-top">
-              <span class="barlist-name">
-                {r.color !== undefined && <span class="dot" style={{ background: r.color || 'var(--series-other)' }} aria-hidden="true" />}
-                <span class="truncate">{r.label}</span>
-                {r.sublabel && <small class="muted">{r.sublabel}</small>}
-              </span>
-              <span class="barlist-value">
-                <span class="amt">{formatCents(r.cents)}</span>
-                {props.showShare !== false && total > 0 && <small class="muted share">{fmtPct(r.cents / total)}</small>}
-              </span>
-            </div>
-            <div class="barlist-track" aria-hidden="true">
-              <div class="barlist-fill" style={{ width: `${Math.max(1, (r.cents / top) * 100)}%`, background: r.color || 'var(--series-other)' }} />
-            </div>
-          </>
-        );
-        return <li key={r.key}>{r.href ? <a class="barlist-row" href={r.href}>{inner}</a> : <div class="barlist-row">{inner}</div>}</li>;
-      })}
-    </ul>
-  );
-}

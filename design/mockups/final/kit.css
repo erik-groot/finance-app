@@ -1,0 +1,1046 @@
+/* ==========================================================================
+   Grafiet & Papier · kit.css (final mockups)
+   Source of truth: design/DESIGN.md (§2 colour, §3 type, §4 geometry, §5 glass, §6 components).
+   Paper for content, glass for chrome. Every money string: class "amt".
+
+   Phone page skeleton (390x844, window scrolling):
+     <html lang="nl" class="phone">               ← .phone = mockup safe areas (54 top / 34 bottom) + centred frame on wide screens
+       <link rel="stylesheet" href="kit.css">
+       <body>
+         <div class="statusbar">…</div> <div class="island"></div>    (status bar, see §3)
+         <div class="scroll-edge"></div> <div class="topbar-title">…</div>
+         <div class="glass toolbar">…</div>
+         <main class="page">…content…</main>
+         <div class="bottom-fade"></div>
+         <nav class="glass tabbar" style="--tab:0">…</nav>
+         <div class="home-ind"></div>
+         <svg class="sprite">…symbols (copy from sprite.svg)…</svg>
+         <script>scroll listener (see section 5)</script>
+   ========================================================================== */
+
+
+/* --------------------------------------------------------------------------
+   1. Tokens (DESIGN §2–5) — light first, dark below
+   -------------------------------------------------------------------------- */
+:root{
+  color-scheme: light dark;
+
+  /* canvas + content */
+  --bg:#F3F1EC; --surface:#FDFCFA; --surface-2:#F7F5F1; --sunken:#ECE9E3;
+  --sunken-2:#ECE9E3;                            /* inputs + neutral tiles inside --surface-2 panels in sheets (dark: one step up) */
+  --scrim:rgba(0,0,0,.20);                       /* sheet scrim (dark: .52, see below) */
+  --hair:rgba(41,35,27,.10); --hair-strong:rgba(41,35,27,.16);
+  --ink:#1F1E1B; --ink-2:#64605A; --ink-3:#6F6A63;
+  --accent:#3E5C86; --accent-soft:rgba(62,92,134,.12);
+  --pos:#2E7552; --pos-soft:#E6F0E9;
+  --warn:#8A5A0E; --warn-soft:#F6EEDC; --warn-bar:#C4902F;
+  --neg:#A3402D; --neg-soft:#F8E9E4; --neg-bar:#BE5640;
+  --bar-spent:#D9D3C9; --bar-avail:#5B574F;
+  --seg-on:var(--surface);                       /* selected segment (dark: lifted, see below) */
+  --card-shadow:0 1px 2px rgba(45,35,20,.04), 0 0 0 .5px rgba(45,35,20,.045);
+
+  /* graphite slab (content layer, opaque) */
+  --gr:#2A2926; --gr-top:#36342F;
+  --gr-rim:inset 0 1px 0 rgba(255,255,255,.08);
+  --gr-shadow:0 18px 40px -18px rgba(30,25,15,.45);
+  --on-gr:#F5F2EC; --on-gr-2:#C3BDB3; --on-gr-3:#A7A197;
+  --gr-hair:rgba(255,255,255,.09);
+  --cream:#F5F2EC; --on-cream:#1F1E1B;
+
+  /* glass (navigation layer only) */
+  --glass-bg:rgba(250,248,244,.72); --glass-bg-tinted:rgba(250,248,244,.88);
+  --glass-rim-top:rgba(255,255,255,.95); --glass-rim:rgba(255,255,255,.55); --glass-edge:rgba(40,30,20,.08);
+  --glass-shadow:0 12px 30px -10px rgba(40,30,15,.28), 0 2px 6px rgba(40,30,15,.07);
+  --glass-press:rgba(40,34,26,.075);
+  --glass-ring:linear-gradient(165deg,rgba(255,255,255,.9) 0%,rgba(255,255,255,.2) 30%,rgba(255,255,255,0) 55%,rgba(255,255,255,.35) 100%);
+
+  /* toast */
+  --toast-bg:var(--ink); --toast-ink:var(--surface); --toast-action:#AFC4E6;
+
+  /* type (DESIGN §3) — rem so Larger Text flows through; 1rem = 17px phone base */
+  --font:-apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display:ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --t-large:   700 2rem/2.4118rem var(--font);          /* 34/41 */
+  --t-hero:    700 2.9412rem/3.1765rem var(--font-display); /* 50/54 */
+  --t-title2:  700 1.2941rem/1.6471rem var(--font);     /* 22/28 */
+  --t-cardnum: 700 1.8824rem/2.2353rem var(--font-display); /* 32/38 */
+  --t-headline:600 1rem/1.2941rem var(--font);          /* 17/22 */
+  --t-body:    400 1rem/1.2941rem var(--font);          /* 17/22 */
+  --t-callout: 400 .9412rem/1.2353rem var(--font);      /* 16/21 */
+  --t-subhead: 400 .8824rem/1.1765rem var(--font);      /* 15/20 */
+  --t-footnote:400 .7647rem/1.0588rem var(--font);      /* 13/18 */
+  --t-caption: 500 .7059rem/.9412rem var(--font);       /* 12/16 */
+  --t-tab:     600 .5882rem/.7059rem var(--font);       /* 10/12 */
+
+  /* geometry (DESIGN §4) */
+  --gutter:16px; --r-slab:26px; --r-card:22px; --r-card-1:20px; --r-sheet:47px; --r-menu:22px;
+  --tabbar-h:62px; --tabbar-side:16px;
+  --safe-t:env(safe-area-inset-top, 0px); --safe-b:env(safe-area-inset-bottom, 0px);
+  --tabbar-b:max(12px, calc(var(--safe-b) - 13px));
+  --fx:0px;                                      /* horizontal offset of fixed chrome (phone frame) */
+  --amt-col:108px;                               /* budget amount column (bars end at its left edge) */
+
+  /* motion (DESIGN §9) */
+  --ease-sheet:cubic-bezier(.32,.72,0,1);
+  --ease-spring:linear(0, .13 4%, .44 10%, .77 17%, .96 24%, 1.04 31%, 1.05 37%, 1.03 45%, 1.005 58%, .998 72%, 1);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#161514; --surface:#201F1D; --surface-2:#272623; --sunken:#2E2C29;
+    --sunken-2:#34322E;                          /* --sunken would sink into a #272623 panel */
+    --scrim:rgba(0,0,0,.52);                     /* .20 hardly separates a #201F1D sheet from a #161514 page */
+    --hair:rgba(255,246,232,.09); --hair-strong:rgba(255,246,232,.15);
+    --ink:#EDEAE4; --ink-2:#AAA59C; --ink-3:#928D84;
+    --accent:#93AEDA; --accent-soft:rgba(147,174,218,.16);
+    --pos:#7FC29E; --pos-soft:rgba(127,194,158,.14);
+    --warn:#E2B068; --warn-soft:rgba(226,176,104,.14); --warn-bar:#D7A256;
+    --neg:#F0937F; --neg-soft:rgba(240,147,127,.14); --neg-bar:#E0806B;
+    --bar-spent:#4A4742; --bar-avail:#BDB7AD;
+    --seg-on:#45423D;
+    --card-shadow:0 0 0 .5px rgba(255,246,232,.05);
+
+    --gr:#2C2B28; --gr-top:#383631;
+    --gr-rim:inset 0 1px 0 rgba(255,255,255,.10), 0 0 0 .5px rgba(255,246,232,.10);
+    --gr-shadow:0 18px 40px -18px rgba(0,0,0,.7);
+
+    --glass-bg:rgba(44,42,38,.68); --glass-bg-tinted:rgba(44,42,38,.84);
+    --glass-rim-top:rgba(255,255,255,.22); --glass-rim:rgba(255,255,255,.09); --glass-edge:rgba(0,0,0,.45);
+    --glass-shadow:0 12px 30px -10px rgba(0,0,0,.6), 0 2px 6px rgba(0,0,0,.3);
+    --glass-press:rgba(255,248,235,.11);
+    --glass-ring:linear-gradient(165deg,rgba(255,248,235,.30) 0%,rgba(255,248,235,.06) 30%,rgba(255,248,235,0) 55%,rgba(255,248,235,.12) 100%);
+
+    --toast-bg:var(--surface-2); --toast-ink:var(--ink); --toast-action:var(--accent);
+  }
+}
+
+
+/* --------------------------------------------------------------------------
+   2. Base
+   -------------------------------------------------------------------------- */
+*,*::before,*::after{box-sizing:border-box}
+html{font-size:17px;background:var(--bg);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none){ html{font:-apple-system-body} } /* iOS Larger Text */
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--t-body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+h1,h2,h3,p{margin:0}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit}
+.amt{font-variant-numeric:tabular-nums;font-feature-settings:"tnum";white-space:nowrap}
+svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* 44px hit area for small controls: <button class="… hit"> */
+.hit{position:relative}
+.hit::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
+
+
+/* --------------------------------------------------------------------------
+   3. Phone frame + status bar
+   <html class="phone">  → 54px status-bar area, 34px home area, centred 390px screen on wide windows.
+   <div class="statusbar" aria-hidden="true"><span class="sb-time">9:41</span><span class="sb-glyphs">…3 svgs…</span></div>
+   <div class="island" aria-hidden="true"></div>   <div class="home-ind" aria-hidden="true"></div>
+   -------------------------------------------------------------------------- */
+html.phone{--safe-t:54px;--safe-b:34px}
+@media (min-width:600px){
+  html.phone{--fx:max(0px, calc((100vw - 390px) / 2));background:var(--sunken)}
+  html.phone body{max-width:390px;margin:0 auto;min-height:100vh;box-shadow:0 0 0 .5px var(--hair-strong)}
+}
+.statusbar{position:fixed;z-index:60;top:0;left:var(--fx);right:var(--fx);height:var(--safe-t);display:flex;align-items:center;
+  justify-content:space-between;padding:4px 30px 0 52px;color:var(--ink);pointer-events:none}
+.sb-time{font:600 17px/22px var(--font);letter-spacing:-.2px;width:50px;text-align:center}
+.sb-glyphs{display:flex;align-items:center;gap:6px}
+.island{position:fixed;z-index:61;top:11px;left:50%;transform:translateX(-50%);width:122px;height:35px;border-radius:20px;background:#000;pointer-events:none}
+.home-ind{position:fixed;z-index:90;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--ink);opacity:.85;pointer-events:none}
+
+
+/* --------------------------------------------------------------------------
+   4. Glass (DESIGN §5) — navigation layer only: tab bar, toolbar capsule, temporary menu.
+   Budget: 2 persistent + 1 temporary. Never glass on glass: things ON glass use var(--glass-press).
+   Fallback first (solid --surface-2), translucent only when backdrop-filter is supported.
+   Modes: <html data-glass="helder|getint|uit"> set before first paint (Instellingen › Weergave › Glas).
+   -------------------------------------------------------------------------- */
+.glass{position:fixed;isolation:isolate;color:var(--ink);background:var(--surface-2);
+  box-shadow:inset 0 1px 0 var(--glass-rim-top), inset 0 0 0 .5px var(--glass-rim), inset 0 -1px 0 var(--glass-edge), var(--glass-shadow)}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))){
+  .glass{background:var(--glass-bg);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+  html[data-glass="getint"] .glass{background:var(--glass-bg-tinted)}
+}
+/* 1px specular gradient ring (both mask-composite spellings) */
+.glass::before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;padding:1px;pointer-events:none;background:var(--glass-ring);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);mask-composite:exclude}
+html[data-glass="uit"] .glass{background:var(--surface-2);-webkit-backdrop-filter:none;backdrop-filter:none}
+html[data-glass="uit"] .glass::before{display:none}
+@media (prefers-contrast: more){
+  .glass{background:var(--surface-2);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 0 0 1px var(--hair-strong), var(--glass-shadow)}
+  .glass::before{display:none}
+}
+
+
+/* --------------------------------------------------------------------------
+   5. Top bar — transparent; toolbar capsule fixed top-right; large title scrolls away;
+   after 24px a gradient-only scroll edge + centred inline title fade in.
+
+   <div class="scroll-edge" aria-hidden="true"></div>
+   <div class="topbar-title" aria-hidden="true"><b>November</b><small class="amt">€ 312,40 toe te wijzen</small></div>
+   <div class="glass toolbar" role="toolbar" aria-label="Acties">
+     <button class="tb-btn" aria-label="Bedragen verbergen"><svg class="i"><use href="#i-eye"/></svg></button>
+     <span class="tb-sep"></span>
+     <button class="tb-btn" aria-label="Menu"><svg class="i"><use href="#i-ellipsis"/></svg></button>
+   </div>
+   <header class="title-block">
+     <div class="title-row"><h1 class="large-title">Overzicht</h1> [optional .steppers] </div>
+     <p class="subtitle">Woensdag 18 november</p>
+   </header>
+
+   Scroll listener (one passive listener; CSS does the rest — Safari 26 may use animation-timeline: scroll()):
+   <script>
+     (()=>{const h=document.documentElement,f=()=>h.classList.toggle('is-scrolled',scrollY>24);
+       addEventListener('scroll',f,{passive:true});f();})();
+   </script>
+   -------------------------------------------------------------------------- */
+.toolbar{top:calc(var(--safe-t) + 2px);right:calc(var(--fx) + var(--gutter));z-index:50;height:44px;border-radius:22px;padding:2px;display:flex;align-items:center}
+.tb-btn{all:unset;position:relative;z-index:2;width:42px;height:40px;display:grid;place-items:center;border-radius:20px;cursor:pointer;color:var(--ink)}
+.tb-btn svg.i{width:22px;height:22px}
+.tb-btn:active{background:var(--glass-press)}
+.tb-sep{width:.5px;align-self:stretch;margin:12px 0;background:var(--hair-strong);position:relative;z-index:2}
+
+.scroll-edge{position:fixed;z-index:40;top:0;left:var(--fx);right:var(--fx);height:calc(var(--safe-t) + 86px);pointer-events:none;opacity:0;transition:opacity .2s;
+  background:linear-gradient(to bottom, var(--bg) 0, var(--bg) calc(var(--safe-t) + 46px),
+    color-mix(in srgb, var(--bg) 82%, transparent) calc(var(--safe-t) + 56px),
+    color-mix(in srgb, var(--bg) 50%, transparent) calc(var(--safe-t) + 66px),
+    color-mix(in srgb, var(--bg) 18%, transparent) calc(var(--safe-t) + 76px), transparent calc(var(--safe-t) + 86px))}
+.topbar-title{position:fixed;z-index:45;top:calc(var(--safe-t) + 2px);height:44px;left:calc(var(--fx) + 112px);right:calc(var(--fx) + 112px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;
+  opacity:0;transform:translateY(4px);transition:opacity .2s, transform .2s}
+.topbar-title b{font:var(--t-headline);white-space:nowrap}
+.topbar-title small{font:400 .7647rem/1rem var(--font);color:var(--ink-2);white-space:nowrap}
+html.is-scrolled .scroll-edge, html.is-scrolled .topbar-title{opacity:1;transform:none}
+
+.title-block{padding:0 4px 0 0}
+.title-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:2.4118rem}
+.large-title{font:var(--t-large);letter-spacing:-.01em;display:flex;align-items:center;gap:4px;min-width:0}
+.large-title .title-chev{color:var(--ink-3);display:inline-grid;place-items:center;margin-top:3px}
+.large-title .title-chev svg.i{width:22px;height:22px;stroke-width:2.2}
+.subtitle{font:var(--t-subhead);color:var(--ink-2);margin-top:1px}
+/* month steppers (sunken, never glass): <div class="steppers"><button class="stepper hit" aria-label="Vorige maand">…chev-l…</button>…</div> */
+.steppers{display:flex;gap:8px;flex:none}
+.stepper{all:unset;position:relative;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--sunken);color:var(--ink-2);cursor:pointer}
+.stepper svg.i{width:18px;height:18px;stroke-width:2.2}
+.stepper[aria-disabled="true"]{opacity:.38;cursor:default}
+/* period chip: paper version of .slab-chip for a title row's trailing control (Rapporten, report detail). Never glass.
+   <div class="title-row"><h1 class="large-title">Rapporten</h1><button class="period-chip hit">Laatste 12 maanden<svg class="i"><use href="#i-chev-d"/></svg></button></div> */
+.period-chip{all:unset;position:relative;flex:none;display:inline-flex;align-items:center;gap:3px;height:32px;padding:0 9px 0 13px;margin-top:3px;
+  border-radius:16px;background:var(--sunken);font:500 .8824rem/1 var(--font);color:var(--ink);cursor:pointer;white-space:nowrap}
+.period-chip svg.i{width:15px;height:15px;stroke-width:2.2;color:var(--ink-3)}
+
+/* Pushed pages: back link in the nav row (plain accent text, never glass) + an always-on short edge that hides the large title
+   while it slides under the back link during the first 24px, before .scroll-edge + the inline title take over.
+   <div class="nav-edge" aria-hidden="true"></div>
+   <a class="nav-back" href="meer.html" aria-label="Terug naar Meer"><svg class="i"><use href="#i-chev-l"/></svg>Meer</a> */
+.nav-back{position:fixed;z-index:50;top:calc(var(--safe-t) + 2px);left:calc(var(--fx) + 6px);height:44px;display:flex;align-items:center;
+  padding:0 10px 0 0;color:var(--accent);font:var(--t-body);white-space:nowrap}
+.nav-back svg.i{width:28px;height:28px;stroke-width:2.1;margin-right:-2px}
+.nav-back:active{opacity:.55}
+.nav-edge{position:fixed;z-index:39;top:0;left:var(--fx);right:var(--fx);height:calc(var(--safe-t) + 52px);pointer-events:none;
+  background:linear-gradient(to bottom, var(--bg) calc(var(--safe-t) + 40px), color-mix(in srgb, var(--bg) 0%, transparent) calc(var(--safe-t) + 52px))}
+
+
+/* --------------------------------------------------------------------------
+   6. Floating tab bar + lens, bottom fade
+   <div class="bottom-fade" aria-hidden="true"></div>
+   <nav class="glass tabbar" aria-label="Hoofdnavigatie" style="--tab:1">   ← --tab = selected index (0–4)
+     <span class="tab-lens" aria-hidden="true"></span>
+     <a class="tab" href="overzicht.html"><svg class="i"><use href="#i-house"/></svg><span>Overzicht</span></a>
+     <a class="tab" href="budget.html" aria-current="page">…#i-wallet… Budget</a>  … #i-swap Transacties · #i-chart Rapporten · #i-more Meer
+   </nav>
+   -------------------------------------------------------------------------- */
+.tabbar{left:calc(var(--fx) + var(--tabbar-side));right:calc(var(--fx) + var(--tabbar-side));bottom:var(--tabbar-b);z-index:50;
+  height:var(--tabbar-h);border-radius:31px;padding:4px;display:grid;grid-template-columns:repeat(5,1fr)}
+.tab-lens{position:absolute;z-index:1;top:4px;bottom:4px;left:4px;width:calc((100% - 8px) / 5);border-radius:27px;background:var(--glass-press);
+  transform:translateX(calc(var(--tab, 0) * 100%));transition:transform 450ms var(--ease-spring)}
+.tab{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;
+  font:var(--t-tab);letter-spacing:.1px;color:color-mix(in srgb, var(--ink) 85%, transparent)}
+.tab svg.i{width:26px;height:26px}
+.tab span{white-space:nowrap}
+.tab[aria-current="page"]{color:var(--accent)}
+.bottom-fade{position:fixed;z-index:40;left:var(--fx);right:var(--fx);bottom:0;height:calc(var(--tabbar-b) + var(--tabbar-h) + 44px);pointer-events:none;
+  background:linear-gradient(to top, color-mix(in srgb, var(--bg) 94%, transparent) 0, color-mix(in srgb, var(--bg) 86%, transparent) calc(var(--tabbar-b) + 28px),
+    color-mix(in srgb, var(--bg) 45%, transparent) calc(var(--tabbar-b) + var(--tabbar-h)), transparent 100%)}
+
+
+/* --------------------------------------------------------------------------
+   7. Page layout + section title
+   <main class="page">…</main>   (bottom padding keeps the last row above the tab bar)
+   <div class="section-head"><h2 class="section-title">Rekeningen</h2><a class="section-link" href="#">Beheren<svg class="i"><use href="#i-chev-r"/></svg></a></div>
+   -------------------------------------------------------------------------- */
+.page{padding:calc(var(--safe-t) + 44px) var(--gutter) calc(var(--tabbar-b) + var(--tabbar-h) + 32px)}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:30px 4px 10px}
+.section-title{font:var(--t-title2);letter-spacing:-.005em}
+.section-link{position:relative;display:inline-flex;align-items:center;gap:1px;font:var(--t-subhead);color:var(--accent);white-space:nowrap}
+.section-link svg.i{width:16px;height:16px;stroke-width:2.1;margin-top:1px}
+.section-link::after{content:"";position:absolute;inset:-12px -8px}
+.stack-12>*+*{margin-top:12px}
+/* card number (Uitgegeven, Vermogen on a paper card): 32/38 display, cents full size. Small cents belong to .hero-num only.
+   <div class="card-num amt">€ 2.081,09</div> */
+.card-num{font:var(--t-cardnum);letter-spacing:-.015em;margin-top:2px}
+
+
+/* --------------------------------------------------------------------------
+   8. Graphite slab (hero; Overzicht + Budget only; content layer, scrolls, never blurred)
+   <section class="slab" aria-label="Vermogen">
+     <div class="slab-head"><span class="slab-label">Vermogen</span><button class="slab-chip hit">1 jaar<svg class="i"><use href="#i-chev-d"/></svg></button></div>
+     <div class="hero-num amt"><span class="cur">€</span>22.028<span class="cents">,31</span></div>
+     <p class="slab-verdict">Gegroeid met <b class="amt">+€ 860,23</b> in 30 dagen …</p>
+     <svg class="chart">…</svg>
+     <div class="slab-actions"><button class="btn btn-on-slab">…</button><button class="btn btn-cream">Toewijzen</button></div>
+     <p class="slab-foot">Bezittingen <b class="amt">€ 22.165,96</b> · Schulden <b class="amt">€ 137,65</b></p>
+   </section>
+   -------------------------------------------------------------------------- */
+.slab{position:relative;border-radius:var(--r-slab);padding:20px;color:var(--on-gr);
+  background:linear-gradient(180deg, var(--gr-top), var(--gr));box-shadow:var(--gr-rim), var(--gr-shadow);
+  --hero-sub:var(--on-gr-2);
+  --chart-line:#E9E4DB; --chart-area:#E9E4DB; --chart-area-o:.14; --chart-grid:rgba(255,255,255,.07); --chart-label:var(--on-gr-3); --chart-dot-ring:var(--gr)}
+.slab-head{display:flex;align-items:center;justify-content:space-between;min-height:28px;gap:12px}
+.slab-label{font:500 .8824rem/1.1765rem var(--font);color:var(--on-gr-2)}
+.slab-chip{all:unset;position:relative;display:inline-flex;align-items:center;gap:2px;height:28px;padding:0 8px 0 11px;margin-right:-4px;border-radius:14px;cursor:pointer;
+  background:rgba(255,255,255,.10);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.14);font:600 .7647rem/1rem var(--font);color:var(--on-gr)}
+.slab-chip svg.i{width:14px;height:14px;stroke-width:2.2;color:var(--on-gr-2)}
+.slab-icon{all:unset;position:relative;width:32px;height:32px;margin:-6px -7px -6px 0;display:grid;place-items:center;border-radius:50%;color:var(--on-gr-3);cursor:pointer}
+.slab-icon svg.i{width:21px;height:21px}
+.hero-num{font:var(--t-hero);letter-spacing:-.025em;color:inherit;--hero-sub:var(--ink-2)}
+.slab .hero-num{--hero-sub:var(--on-gr-2)}
+.hero-num .cur,.hero-num .cents{font-size:.56em;line-height:1;font-weight:600;letter-spacing:0;color:var(--hero-sub)}
+.hero-num .cur{margin-right:.14em;position:relative;top:-.02em}
+.slab-verdict{font:400 .8824rem/1.2353rem var(--font);color:var(--on-gr-2);margin-top:2px}
+.slab-verdict b{font-weight:600;color:var(--on-gr)}
+.slab-actions{display:flex;gap:8px;margin-top:14px}
+.slab-actions .btn-cream{flex:1}
+.slab-foot{font:var(--t-footnote);color:var(--on-gr-2);margin-top:12px;padding-top:12px;border-top:.5px solid var(--gr-hair)}
+.slab-foot b{font-weight:500;color:var(--on-gr)}
+
+
+/* --------------------------------------------------------------------------
+   9. Grouped card, rows, hairlines
+   <section class="card">                      (r22 list card; .card-1 = r20 single-row card)
+     <a class="row" href="#">
+       <span class="tile">🛒</span>
+       <span class="row-main"><span class="row-title one-line">Albert Heijn</span><span class="row-meta">Boodschappen · Betaal</span></span>
+       <span class="row-trail"><span class="row-amt amt">€ -68,13</span><span class="row-note">…</span></span>
+       [<span class="row-chev"><svg class="i"><use href="#i-chev-r"/></svg></span>]
+     </a>
+     Title + amount on ONE line with a full-width meta below (frees the meta line):
+     <span class="row-main"><span class="row-line"><span class="row-title">Klaar om toe te wijzen</span><span class="row-amt amt">€ 312,40</span></span><span class="row-meta">…</span></span>
+   </section>
+   Hairlines are drawn between rows, inset to the text start (--row-inset, default 64px).
+   -------------------------------------------------------------------------- */
+.card{position:relative;background:var(--surface);border-radius:var(--r-card);box-shadow:var(--card-shadow)}
+.card-1{border-radius:var(--r-card-1)}
+.row{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;column-gap:12px;
+  min-height:60px;padding:11px 16px}
+.row:has(> .row-trail):has(> .row-chev){grid-template-columns:36px minmax(0,1fr) auto auto}
+.card > .row + .row::before, .card > .row + .brow::before, .card > .brow + .row::before, .card > .brow + .brow::before{
+  content:"";position:absolute;top:0;left:var(--row-inset, 64px);right:0;height:.5px;background:var(--hair)}
+.row-main{display:flex;flex-direction:column;min-width:0}
+.row-title{font:var(--t-body);color:var(--ink)}
+.row-line{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}   /* title + amount on one line */
+.row-line>.row-title{min-width:0}
+.row-title.strong{font-weight:600}
+.one-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-meta{font:var(--t-footnote);color:var(--ink-2);margin-top:1px}
+.row-trail{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.row-amt{font:var(--t-body);font-weight:500;color:var(--ink)}
+.row-note{font:var(--t-footnote);color:var(--ink-3);margin-top:1px}
+.row-chev{color:var(--ink-3);display:grid;place-items:center;margin-right:-4px}
+.row-chev svg.i{width:18px;height:18px;stroke-width:2.1}
+a.row:active,button.row:active{background:color-mix(in srgb, var(--ink) 4%, transparent)}
+.card > .row:first-child{border-top-left-radius:inherit;border-top-right-radius:inherit}
+.card > .row:last-child{border-bottom-left-radius:inherit;border-bottom-right-radius:inherit}
+
+
+/* --------------------------------------------------------------------------
+   10. Category tile — emoji on a calm tint derived in code (calmCategoryColor, DESIGN §2)
+   <span class="tile" style="--cat-tile-l:#E3F6E6;--cat-tile-d:#233226">🛒</span>      36px r10 (list)
+   .tile-lg 44px r12 (sheet hero) · .tile-sm 28px r8 (compact)
+   Put the custom properties on the ROW when other parts (ranked bar fill) also need them:
+   <a class="row rank-row" style="--cat-tile-l:…;--cat-tile-d:…;--cat-fill-l:…;--cat-fill-d:…">
+   Variants: .tile-uncat ("?" dashed) · .tile-neutral (line glyph) · .tile-warn · .tile-neg
+   -------------------------------------------------------------------------- */
+.tile{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;flex:none;font-size:20px;line-height:1;
+  background:var(--cat-tile-l, var(--sunken));color:var(--cat-ink-l, var(--ink-2))}
+@media (prefers-color-scheme: dark){ .tile{background:var(--cat-tile-d, var(--sunken));color:var(--cat-ink-d, var(--ink-2))} }
+.tile svg.i{width:20px;height:20px}
+.tile-lg{width:44px;height:44px;border-radius:12px;font-size:24px}
+.tile-lg svg.i{width:24px;height:24px}
+.tile-sm{width:28px;height:28px;border-radius:8px;font-size:16px}
+.tile-sm svg.i{width:17px;height:17px}
+.tile.tile-neutral{background:var(--sunken);color:var(--ink-2)}
+.tile.tile-uncat{background:var(--sunken);color:var(--ink-3);border:1px dashed var(--hair-strong);font:600 17px/1 var(--font)}
+.tile.tile-warn{background:var(--warn-soft);color:var(--warn)}
+.tile.tile-neg{background:var(--neg-soft);color:var(--neg)}
+/* empty slot (e.g. "Nog geen beleggingen"): dashed, transparent, ink-3 glyph; the row gets .slot
+   <div class="row slot"><span class="tile tile-slot">#i-trend</span><span class="row-main">…</span><a class="btn-link">Toevoegen</a></div> */
+.tile.tile-slot{background:transparent;color:var(--ink-3);border:1px dashed var(--hair-strong)}
+.row.slot{grid-template-columns:36px minmax(0,1fr) auto}
+.slot .row-title{color:var(--ink-2)}
+.slot .btn-link{min-height:32px;font-weight:600}
+.slot .btn-link::after{content:"";position:absolute;inset:-6px -10px}
+
+
+/* --------------------------------------------------------------------------
+   11. Attention row + status banner (single-row cards, r20; only when needed)
+   <a class="card card-1 row attn" href="#">
+     <span class="tile tile-warn"><svg class="i"><use href="#i-alert"/></svg></span>
+     <span class="row-main"><span class="row-title strong">2 punten vragen aandacht</span><span class="row-meta">Creditcardsaldo · 10 zonder categorie</span></span>
+     <span class="row-chev"><svg class="i"><use href="#i-chev-r"/></svg></span>
+   </a>
+   <div class="card card-1 row banner">
+     <span class="tile tile-neg"><svg class="i"><use href="#i-minus-c"/></svg></span>
+     <span class="row-main"><span class="row-title strong">Uit eten is overbesteed</span><span class="row-meta"><span class="amt">€ 26,20</span> meer dan toegewezen</span></span>
+     <button class="btn btn-sm btn-secondary hit">Dekken</button>
+   </div>
+   -------------------------------------------------------------------------- */
+.attn .row-meta,.banner .row-meta{white-space:normal}
+.banner{min-height:62px;padding-right:12px}
+.banner .btn-sm{padding:0 13px}
+
+
+/* Search capsule (--sunken, 44px, never glass) + round filter button
+   <div class="search-row"><label class="search" role="search"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Zoek in transacties"></label>
+     <button class="filter-btn hit" aria-label="Filters"><svg class="i"><use href="#i-sliders"/></svg></button></div> */
+.search-row{display:flex;gap:8px}
+.search{flex:1;min-width:0;display:flex;align-items:center;gap:7px;height:44px;padding:0 16px 0 12px;border-radius:22px;
+  background:var(--sunken);color:var(--ink-3);font:var(--t-body);cursor:text}
+.search svg.i{width:20px;height:20px;stroke-width:2;color:var(--ink-2)}
+.search input{all:unset;flex:1;min-width:0;font:var(--t-body);color:var(--ink)}
+.search input::placeholder{color:var(--ink-3);opacity:1}
+.search input::-webkit-search-decoration,.search input::-webkit-search-cancel-button{-webkit-appearance:none}
+.filter-btn{all:unset;position:relative;flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;
+  background:var(--sunken);color:var(--ink);cursor:pointer}
+.filter-btn svg.i{width:21px;height:21px}
+
+
+/* --------------------------------------------------------------------------
+   12. Segmented control (--sunken track 36px, hit area 44). Counts only when > 0.
+   <div class="seg" role="group" aria-label="Filter">
+     <button aria-pressed="true">Alles</button>
+     <button aria-pressed="false">Nog nodig<span class="seg-count warn">2</span></button>
+     <button aria-pressed="false">Overbesteed<span class="seg-count neg">1</span></button>   ← only when count > 0
+   </div>
+   Max 3 segments on a 390pt phone (4 do not fit at 13px with badges): Budget = Alles · Nog nodig · Overbesteed (when > 0),
+   and "Beschikbaar" takes the third slot when nothing is overspent.
+   -------------------------------------------------------------------------- */
+.seg{position:relative;display:flex;height:36px;padding:2px;border-radius:18px;background:var(--sunken)}
+.seg::after{content:"";position:absolute;inset:-4px 0;pointer-events:none}
+.seg>button{all:unset;flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 8px;border-radius:16px;cursor:pointer;
+  font:500 .7647rem/1rem var(--font);color:var(--ink-2);white-space:nowrap}
+.seg>button[aria-pressed="true"]{background:var(--seg-on);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(30,20,10,.10), 0 0 0 .5px rgba(30,20,10,.05)}
+@media (prefers-color-scheme: dark){ .seg>button[aria-pressed="true"]{box-shadow:0 1px 3px rgba(0,0,0,.35)} }
+.seg-count{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;font:600 .7059rem/1 var(--font);
+  font-variant-numeric:tabular-nums;background:var(--sunken);color:var(--ink-2)}
+.seg-count.warn{background:var(--warn-soft);color:var(--warn)}
+.seg-count.neg{background:var(--neg-soft);color:var(--neg)}
+.seg>button[aria-pressed="false"] .seg-count.warn{background:color-mix(in srgb, var(--warn) 16%, transparent)}
+.seg>button[aria-pressed="false"] .seg-count.neg{background:color-mix(in srgb, var(--neg) 14%, transparent)}
+/* equal-width segments (Alles / In / Uit): <div class="seg seg-eq"> */
+.seg.seg-eq>button{flex:1 1 0}
+
+
+/* --------------------------------------------------------------------------
+   13. Buttons — capsules, 44 high (.btn-sm 32 high + .hit for a 44px target)
+   <button class="btn btn-ink">Gereed</button>           ink capsule (primary off-slab)
+   <button class="btn btn-secondary">Annuleren</button>  sunken
+   <button class="btn btn-destructive">Verwijderen</button>
+   <button class="btn btn-cream">Toewijzen</button>      primary on slab
+   <button class="btn btn-on-slab"><svg class="i"><use href="#i-zap"/></svg>Nog nodig <span class="amt">€ 88,00</span></button>
+   <a class="btn-link" href="#">Alle transacties<svg class="i"><use href="#i-chev-r"/></svg></a>
+   <button class="btn-round hit" aria-label="Sluiten"><svg class="i"><use href="#i-x"/></svg></button>   36px sunken circle
+   Modifiers: .btn-sm · .btn-block
+   -------------------------------------------------------------------------- */
+.btn{all:unset;box-sizing:border-box;position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 18px;border-radius:22px;
+  font:600 .8824rem/1.1765rem var(--font);white-space:nowrap;cursor:pointer;transition:transform 120ms ease}
+.btn:active{transform:scale(.97)}
+.btn svg.i{width:18px;height:18px;stroke-width:2}
+.btn-sm{height:32px;padding:0 14px;border-radius:16px}
+.btn-lg{height:50px;padding:0 22px;border-radius:25px;font:600 1rem/1.2941rem var(--font)}   /* sheet footers (.sh-actions) only */
+.btn-block{display:flex;width:100%}
+.btn-ink{background:var(--ink);color:var(--surface)}
+.btn-secondary{background:var(--sunken);color:var(--ink)}
+.btn-destructive{background:var(--sunken);color:var(--neg)}
+.btn-cream{background:var(--cream);color:var(--on-cream);box-shadow:inset 0 1px 0 rgba(255,255,255,.6), 0 4px 12px -6px rgba(0,0,0,.4)}
+.btn-on-slab{background:rgba(255,255,255,.10);color:var(--on-gr);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.14);padding:0 16px}
+.btn-on-slab .amt{color:var(--on-gr-2);font-weight:500}
+.btn-link{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:2px;min-height:44px;font:var(--t-subhead);color:var(--accent);cursor:pointer}
+.btn-link svg.i{width:16px;height:16px;stroke-width:2.1}
+.btn-round{all:unset;position:relative;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--sunken);color:var(--ink-2);cursor:pointer;flex:none}
+.btn-round svg.i{width:17px;height:17px;stroke-width:2.2}
+
+
+/* --------------------------------------------------------------------------
+   14. Pills — status only (underfunded / overspent), always with a shape. 26 high capsule.
+   <span class="pill pill-warn"><svg class="i"><use href="#i-half-c"/></svg><span class="amt">€ 210,00</span></span>
+   <span class="pill pill-neg"><svg class="i"><use href="#i-minus-c"/></svg><span class="amt">€ -26,20</span></span>
+   Zero is never a pill: <span class="row-amt amt amt-zero">€ 0,00</span>
+   -------------------------------------------------------------------------- */
+.pill{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 9px 0 7px;border-radius:13px;font:600 .8824rem/1 var(--font);white-space:nowrap}
+.pill svg.i{width:14px;height:14px;stroke-width:2.2}
+.pill-warn{background:var(--warn-soft);color:var(--warn)}
+.pill-neg{background:var(--neg-soft);color:var(--neg);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--neg) 30%, transparent)}
+.amt-zero{color:var(--ink-3)}
+.amt-pos{color:var(--pos)}
+.amt-transfer{color:var(--ink-2)}
+
+
+/* --------------------------------------------------------------------------
+   15. Budget: column caption, group header, budget row, bar, pace tick
+   Column caption (left label + right column label; Budget, report detail):
+   <div class="col-caption"><span>Categorie<span class="pace-key"><i></i>= tempo t/m vandaag</span></span><span>Beschikbaar</span></div>
+   <div class="group-head"><span class="group-name">Maandelijks Vast<svg class="i"><use href="#i-chev-d"/></svg></span><span class="group-total amt">€ 34,76</span></div>
+   <section class="card">
+     <a class="brow" href="#" style="--cat-tile-l:…;--cat-tile-d:…">
+       <span class="tile">🛒</span>
+       <span class="brow-name">Boodschappen</span>
+       <span class="brow-amt amt">€ 137,65</span>                              (or a .pill / .amt-zero)
+       <span class="bar" style="--pace:60%"><i class="b-spent" style="flex:69.4"></i><i class="b-avail" style="flex:30.6"></i><b class="b-tick"></b></span>
+       <span class="brow-meta"><span class="amt">€ 312,35</span> van <span class="amt">€ 450,00</span> uitgegeven</span>
+     </a>
+   </section>
+   Bar = assigned (or target) width: .b-spent light, .b-avail dark (matches the number), .b-over brick end, .b-need hatched amber.
+   No bar on paid fixed costs or rows with nothing assigned and nothing spent. Pace tick only with spending and no target.
+   Meta variants: .meta-warn · .meta-neg · .meta-ok (check) · <b class="meta-link">Dekken</b>
+   -------------------------------------------------------------------------- */
+.col-caption{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:18px 16px 0 4px;font:600 .7647rem/1.0588rem var(--font);color:var(--ink-3)}
+.pace-key{display:inline-flex;align-items:center;gap:5px;margin-left:12px;font-weight:400}
+.pace-key i{display:inline-block;width:1.5px;height:10px;border-radius:1px;background:var(--ink-3)}
+.group-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:22px 16px 8px 4px}
+.group-name{display:inline-flex;align-items:center;gap:4px;font:var(--t-headline);min-width:0}
+.group-name svg.i{width:16px;height:16px;stroke-width:2.2;color:var(--ink-3);flex:none}
+.group-total{font:500 .8824rem/1.1765rem var(--font);color:var(--ink-2)}
+.col-caption + .group-head{margin-top:10px}
+
+.brow{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr) var(--amt-col);
+  grid-template-areas:"tile name amt" "tile bar ." "tile meta meta";column-gap:12px;align-items:start;min-height:64px;padding:11px 16px}
+.brow>.tile{grid-area:tile;align-self:center}
+.brow-name{grid-area:name;font:var(--t-body);min-width:0;overflow-wrap:anywhere}
+.brow-amt,.brow>.pill{grid-area:amt;justify-self:end;text-align:right;font:var(--t-body);font-weight:500}
+.brow>.pill{margin-top:-2px;margin-right:-3px;font:600 .8824rem/1 var(--font)}
+.brow>.bar{grid-area:bar;margin:8px 0 7px}
+.brow-meta{grid-area:meta;font:var(--t-footnote);color:var(--ink-2);margin-top:2px}
+.brow>.bar + .brow-meta{margin-top:0}
+.brow-meta .meta-link,.meta-link{font-weight:600;color:var(--accent)}
+/* inline status glyphs in any meta line (.row-meta, .brow-meta, .trw-meta, …); :where() keeps it overridable */
+:where([class*="-meta"]) svg.i{width:13px;height:13px;stroke-width:2.4;vertical-align:-2px;margin-right:2px}
+.meta-ok svg.i{color:var(--pos)}
+/* doubled class: beats page meta classes declared later (e.g. .trw-meta{color:var(--ink-2)}) */
+.meta-warn.meta-warn{color:var(--warn);font-weight:500}
+.meta-neg.meta-neg{color:var(--neg);font-weight:500}
+a.brow:active{background:color-mix(in srgb, var(--ink) 4%, transparent)}
+.card > .brow:first-child{border-top-left-radius:inherit;border-top-right-radius:inherit}
+.card > .brow:last-child{border-bottom-left-radius:inherit;border-bottom-right-radius:inherit}
+
+.bar{position:relative;display:flex;gap:2px;height:4px}
+.bar>i{display:block;min-width:2px;height:100%;border-radius:2px}
+.b-spent{background:var(--bar-spent)}
+.b-avail{background:var(--bar-avail)}
+.b-over{background:var(--neg-bar)}
+.b-need{background:repeating-linear-gradient(135deg, var(--warn-bar) 0 3px, transparent 3px 6px);box-shadow:inset 0 0 0 .5px color-mix(in srgb, var(--warn-bar) 45%, transparent)}
+.b-tick{position:absolute;left:var(--pace);top:-2px;width:1px;height:8px;margin-left:-.5px;border-radius:.5px;
+  background:color-mix(in srgb, var(--ink-3) 50%, transparent);box-shadow:0 0 0 1px var(--surface)}
+
+
+/* --------------------------------------------------------------------------
+   16. Transaction row + day section
+   <div class="day-head"><span>Vandaag</span><span class="day-total amt">+€ 3.369,47</span></div>
+   <section class="card">
+     <a class="row trow" href="#"><span class="tile" style="…">🛒</span>
+       <span class="row-main"><span class="row-title one-line">Albert Heijn</span><span class="row-meta">Boodschappen · Betaal</span></span>
+       <span class="row-amt amt">€ -68,13</span></a>
+   </section>
+   Income: .row-amt.amt-pos "+€ 3.450,00" · Transfer: .row-amt.amt-transfer with #i-swap-h · Uncategorised: .tile-uncat + .row-meta.meta-pick "Kies categorie"
+   Pending: .row-meta.meta-pending "In behandeling" · Split: "Gesplitst · 4"
+   -------------------------------------------------------------------------- */
+.day-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:22px 16px 8px 4px;font:600 .7647rem/1.0588rem var(--font);color:var(--ink-2)}
+.day-total{font-weight:400;color:var(--ink-3)}
+.section-head + .day-head{margin-top:0}
+.trow{min-height:60px}
+.meta-pick{color:var(--accent)}
+.meta-pending{font-style:italic}
+.meta-pending svg.i{margin-right:3px}
+.amt-transfer svg.i{width:15px;height:15px;stroke-width:2;vertical-align:-2px;margin-right:3px}
+
+
+/* --------------------------------------------------------------------------
+   17. Account row
+   <a class="row arow" href="#"><span class="tile tile-neutral"><svg class="i"><use href="#i-wallet"/></svg></span>
+     <span class="row-main"><span class="row-title">Betaalrekening</span><span class="row-meta">Rabobank <span class="mask amt">··6789</span></span></span>
+     <span class="row-trail"><span class="row-amt amt">€ -137,65</span>[<span class="flag-warn"><svg class="i"><use href="#i-alert"/></svg>saldo geschat</span>]</span></a>
+   Credit-card flag copy is always "saldo geschat" (never "onbekend" next to a shown balance); Rekeningen explains it in a list-foot.
+   Chevrons: rows in navigation lists (Meer, Rekeningen, report detail) get .row-chev; rows on dashboard summary cards
+   (Overzicht, desktop Overzicht) that are tappable as a whole get none.
+   -------------------------------------------------------------------------- */
+.mask{color:var(--ink-3);letter-spacing:.02em;margin-left:2px}
+.flag-warn{display:inline-flex;align-items:center;gap:3px;font:500 .7647rem/1.0588rem var(--font);color:var(--warn);margin-top:1px;white-space:nowrap}
+.flag-warn svg.i{width:13px;height:13px;stroke-width:2.1}
+
+
+/* --------------------------------------------------------------------------
+   18. Ranked bar list ("Grootste uitgaven") — 6px bar on --sunken in the category's calm fill
+   <a class="row rank-row" href="#" style="--cat-tile-l:…;--cat-tile-d:…;--cat-fill-l:…;--cat-fill-d:…">
+     <span class="tile">🏠</span>
+     <span class="rank-name">Huur</span><span class="rank-amt amt">€ 1.150,00</span>
+     <span class="rank-meter"><span class="rank-bar"><i style="--w:70%"></i></span><span class="rank-pct amt">70%</span></span>
+   </a>
+   Bars share one track length (pct column has a fixed width), so rows compare at a glance.
+   Category names wrap (DESIGN §1: user names render exactly as stored); never an ellipsis. Ellipsis only on payee titles (.row-title.one-line).
+   In navigation lists add a chevron: <a class="row rank-row has-chev">… <span class="row-chev">#i-chev-r</span></a>
+   -------------------------------------------------------------------------- */
+.rank-row{grid-template-columns:36px minmax(0,1fr) auto;grid-template-areas:"tile name amt" "tile meter meter";row-gap:6px;min-height:64px}
+.rank-row>.tile{grid-area:tile}
+.rank-name{grid-area:name;font:var(--t-body);min-width:0;white-space:normal;overflow-wrap:anywhere}
+.rank-amt{grid-area:amt;align-self:start;font:var(--t-body);font-weight:500;text-align:right}
+.rank-row.has-chev{grid-template-columns:36px minmax(0,1fr) auto 14px;grid-template-areas:"tile name amt chev" "tile meter meter chev"}
+.rank-row.has-chev>.row-chev{grid-area:chev;align-self:center}
+.rank-meter{grid-area:meter;display:flex;align-items:center;gap:10px}
+.rank-bar{flex:1;height:6px;border-radius:3px;background:var(--sunken);overflow:hidden}
+.rank-bar>i{display:block;height:100%;width:var(--w);min-width:3px;border-radius:3px;background:var(--cat-fill-l, var(--bar-avail))}
+@media (prefers-color-scheme: dark){ .rank-bar>i{background:var(--cat-fill-d, var(--bar-avail))} }
+.rank-pct{flex:none;width:34px;font:var(--t-footnote);color:var(--ink-3);text-align:right}
+
+
+/* --------------------------------------------------------------------------
+   19. Charts (hand-written SVG) — line 1.75–2px round caps, area 14%→0, ≤ 3 dashed gridlines,
+   12px labels on the trailing edge (class "amt y-tick"), no axis lines. Comparison = dotted.
+   Colours come from custom properties: off-slab defaults below; .slab overrides them.
+   <svg class="chart" viewBox="0 0 318 110" role="img" aria-label="…">
+     <line class="grid" …/> <text class="amt y-tick" text-anchor="end" …>€ 20.000</text>
+     <path class="area" fill="url(#id)"/> <path class="line" …/> <path class="line-cmp" …/> <circle class="dot" r="4"/>
+     <text class="x-tick" …>dec</text>
+   </svg>
+   -------------------------------------------------------------------------- */
+.chart{display:block;width:100%;height:auto;overflow:visible;
+  --chart-line:var(--accent); --chart-area:var(--accent); --chart-area-o:.14; --chart-grid:var(--hair); --chart-label:var(--ink-3); --chart-dot-ring:var(--surface)}
+.slab .chart{--chart-line:#E9E4DB; --chart-area:#E9E4DB; --chart-area-o:.14; --chart-grid:rgba(255,255,255,.07); --chart-label:var(--on-gr-3); --chart-dot-ring:var(--gr)}
+.chart .grid{stroke:var(--chart-grid);stroke-width:1;stroke-dasharray:2 4}
+.chart .line{fill:none;stroke:var(--chart-line);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.chart .line-cmp{fill:none;stroke:var(--ink-3);stroke-width:1.6;stroke-dasharray:.1 4;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
+.chart .now{stroke:var(--chart-grid);stroke-width:1;stroke-dasharray:2 3}
+.chart .dot{fill:var(--chart-line);stroke:var(--chart-dot-ring);stroke-width:2.5}
+.chart .dot-cmp{fill:var(--surface);stroke:var(--ink-3);stroke-width:1.5}
+.chart .y-tick,.chart .x-tick{font:500 12px var(--font);fill:var(--chart-label)}
+.chart .x-tick.strong{fill:var(--ink-2);font-weight:600}
+.chart stop{stop-color:var(--chart-area)}
+.chart-legend{display:flex;flex-wrap:wrap;gap:6px 18px;font:var(--t-footnote);color:var(--ink-2)}
+.chart-legend b{font-weight:600;color:var(--ink);margin-left:4px}
+.sw{display:inline-block;width:16px;height:0;margin-right:6px;vertical-align:4px;border-top:2px solid var(--accent);border-radius:2px}
+.sw-cmp{border-top:2px dotted var(--ink-3)}
+
+/* Bars (Inkomsten en uitgaven): income --pos at .70, expenses --bar-avail at .55, a partial month dashed. Net = accent line with a
+   surface halo so it reads over the bars; the open month's segment is dashed and ends in a hollow dot.
+   <path class="bar-in" d="…"/> <path class="bar-out" d="…"/> <path class="bar-out bar-part" d="…"/>
+   <path class="net-halo" d="…"/> <path class="net" d="…"/> <path class="net net-part" d="…"/> <circle class="net-dot" r="3"/>
+   Legend swatches: <i class="blk blk-in"></i> <i class="blk blk-out"></i> <i class="blk blk-part"></i> <i class="sw sw-net"></i> */
+.chart .bar-in{fill:var(--pos);fill-opacity:.7}
+.chart .bar-out{fill:var(--bar-avail);fill-opacity:.55}
+.chart .bar-part{fill-opacity:.16;stroke:var(--bar-avail);stroke-width:1;stroke-dasharray:2 2}
+.chart .net-halo{fill:none;stroke:var(--chart-dot-ring);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.chart .net{fill:none;stroke:var(--accent);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chart .net-part{stroke-dasharray:3 4;stroke-linecap:butt}
+.chart .net-dot{fill:var(--chart-dot-ring);stroke:var(--accent);stroke-width:1.75}
+.blk{display:inline-block;width:9px;height:9px;border-radius:2.5px;margin-right:6px;vertical-align:0}
+.blk-in{background:color-mix(in srgb, var(--pos) 70%, transparent)}
+.blk-out{background:color-mix(in srgb, var(--bar-avail) 55%, transparent)}
+.blk-part{background:color-mix(in srgb, var(--bar-avail) 16%, transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--bar-avail) 70%, transparent)}
+
+/* Donut: slices largest first from 12 o'clock, 2px --surface gaps, direct labels with leader lines. Fills come from the category's
+   calm fill as inline custom properties; "Overig" uses --bar-spent. No per-category classes.
+   <path class="sl" style="--cat-fill-l:#6681AD;--cat-fill-d:#8FACDB" d="…"/> · <path class="sl sl-rest" d="…"/>
+   <polyline class="lead" points="…"/> <text class="dl-name">Huur</text> <text class="dl-pct amt">37%</text>
+   Palette note: calm fills can land close together (Energie #947D4A vs Uit eten #A67259). Never put two similar hues next to each
+   other in a donut or stacked bar: order by size and swap neighbours, or merge one into Overig. */
+.donut .sl{fill:var(--cat-fill-l, var(--bar-spent));stroke:var(--surface);stroke-width:2;stroke-linejoin:round}
+.donut .sl-rest{fill:var(--bar-spent)}
+@media (prefers-color-scheme: dark){ .donut .sl{fill:var(--cat-fill-d, var(--bar-spent))} .donut .sl-rest{fill:var(--bar-spent)} }
+.donut .lead{fill:none;stroke:var(--ink-3);stroke-opacity:.5;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
+.donut .dl-name{font:500 13px var(--font);fill:var(--ink)}
+.donut .dl-pct{font:500 12px var(--font);fill:var(--ink-3)}
+.donut .dn-num{font:600 15px var(--font-display);fill:var(--ink)}
+.donut .dn-sub{font:400 12px var(--font);fill:var(--ink-3)}
+
+
+/* --------------------------------------------------------------------------
+   20. Sheet (phone: inset 8px, r47, opaque --surface; scrim var(--scrim): .20 light / .52 dark, not blurred)
+   Covers the tab bar (no glass under glass). Enter 400ms var(--ease-sheet) slide + scrim fade; exit 250ms.
+
+   Page state (one class for every sheet page): <html class="phone sheet-open sheet-medium|sheet-large">
+     · background stays put (body overflow hidden); the status bar and island stay above the scrim.
+   Two detents:
+     · .sheet-medium — content height, anchored to the bottom; or fixed at a stop with --sheet-top (e.g. below Budget's subtitle):
+       <section class="sheet" style="--sheet-top:167px">. Children never shrink (the grabber cannot collapse); .sh-actions sit at the bottom.
+     · .sheet-large — iOS page sheet: the presenting screen recedes into a dimmed card on black. Wrap the screen behind it:
+       <div class="presenter" inert> statusbar-less screen chrome + main </div> (the build script does this).
+
+   <div class="sheet-scrim"></div>
+   <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">
+     <div class="sheet-grabber"></div>
+     <header class="sheet-head">
+       <button class="btn-round hit" aria-label="Sluiten"><svg class="i"><use href="#i-x"/></svg></button>
+       <h2 class="sheet-title" id="sh-t">Uit eten</h2>
+       <button class="btn btn-sm btn-ink hit">Gereed</button>      ← edit sheets: "Gereed" in the header
+       (or <span class="head-spacer"></span> on action sheets: no header action, a full-width verb button in .sh-actions instead)
+     </header>
+     <div class="sheet-body">…</div>
+   </section>
+   Rule: edit sheets (Categorie, Splitsen) confirm with "Gereed" in the header. Action sheets (Dekken, Toewijzen) have no header action;
+   they end with .sh-actions holding a .btn-lg verb button that names the result ("Verplaats € 26,20", "Wijs € 88,00 toe").
+   Desktop (≥ 900px): centred dialog r26, max 560 wide.
+   -------------------------------------------------------------------------- */
+html.sheet-open,html.sheet-open body{overflow:hidden}
+html.sheet-open body{height:100vh}
+html.sheet-open .statusbar{z-index:85}           /* system UI is never dimmed */
+html.sheet-open .island{z-index:86}
+.sheet-scrim{position:fixed;z-index:80;inset:0;background:var(--scrim);animation:fade-in 400ms var(--ease-sheet) both}
+.sheet{position:fixed;z-index:81;left:calc(var(--fx) + 8px);right:calc(var(--fx) + 8px);bottom:8px;max-height:calc(100% - var(--safe-t) - 8px);overflow:auto;
+  overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;
+  border-radius:var(--r-sheet);background:var(--surface);color:var(--ink);padding-bottom:max(16px, calc(var(--safe-b) - 8px));
+  box-shadow:0 -1px 0 rgba(255,255,255,.04), 0 20px 60px -20px rgba(0,0,0,.35);animation:sheet-in 400ms var(--ease-sheet) both}
+.sheet::-webkit-scrollbar{display:none}
+.sheet>*{flex-shrink:0}
+@media (prefers-color-scheme: dark){ .sheet{box-shadow:inset 0 0 0 .5px var(--hair-strong), 0 20px 60px -20px rgba(0,0,0,.7)} }
+.sheet-grabber{width:36px;height:5px;border-radius:3px;margin:7px auto 0;background:var(--ink-3);opacity:.35}
+.sheet-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;min-height:52px;padding:6px 16px 10px}
+.sheet-head>:first-child{justify-self:start}
+.sheet-head>:last-child{justify-self:end}
+.sheet-head>.head-spacer{width:36px;height:36px}
+.sheet-title{font:var(--t-headline);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet-body{flex:1 0 auto;display:flex;flex-direction:column;padding:4px 16px 0}
+@keyframes sheet-in{from{transform:translateY(105%)}to{transform:none}}
+@keyframes fade-in{from{opacity:0}to{opacity:1}}
+
+/* detents (phone) */
+@media (max-width:899px){
+  .sheet-medium .sheet{top:var(--sheet-top, auto)}
+  .sheet-large .sheet{top:calc(var(--safe-t) + 6px)}
+}
+html.sheet-large,html.sheet-large body{background:#000}
+html.sheet-large .statusbar{color:#fff}
+.presenter{position:fixed;inset:0 var(--fx);overflow:hidden;clip-path:inset(0 0 40% 0 round 14px);background:var(--bg);border-radius:14px;
+  transform-origin:50% 0;transform:translateY(50px) scale(.92)}
+
+/* nested panels inside the opaque sheet: --surface-2 + hairline; inputs/neutral tiles in them step up to --sunken-2 */
+.sheet .card{background:var(--surface-2);box-shadow:inset 0 0 0 .5px var(--hair)}
+.sheet .card .tile.tile-neutral,.sheet .card .field,.sheet .card .field-sm{background:var(--sunken-2)}
+.sheet .list-head{margin:22px 16px 8px 4px}
+.sheet .list-foot{margin-bottom:0}
+
+/* sheet hero: tile-lg (8px gap) · name in Title 2 · one number size (34/41 display) · optional sub line / pill.
+   <div class="sheet-hero"><span class="tile tile-lg">🧾</span><h3 class="sh-name">Gemeentelijke belastingen</h3><p class="sh-sub">Jaarlijks Vast</p>
+     <div class="hero-num amt"><span class="cur">€</span>210<span class="cents">,00</span></div><span class="pill pill-warn">…</span></div>
+   Without a tile (Toewijzen): <div class="sheet-hero"><span class="sh-label">Klaar om toe te wijzen</span><div class="hero-num amt">…</div></div> */
+.sheet-hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 8px}
+.sheet-hero .tile-lg{margin-bottom:8px}
+.sh-name{font:var(--t-title2);letter-spacing:-.005em;overflow-wrap:anywhere}
+.sh-label{font:500 .8824rem/1.1765rem var(--font);color:var(--ink-2)}
+.sh-sub{font:var(--t-subhead);color:var(--ink-2);margin-top:2px}
+.sheet-hero .hero-num{font-size:2rem;line-height:2.4118rem;margin-top:4px}
+.sheet-hero .hero-num + .sh-sub{margin-top:0}
+.sheet-hero .pill{margin-top:8px}
+
+/* section head inside a sheet (the one pattern; replaces .list-head/.lines-head there): 13/600 ink-2 label + trailing ink-3 meta
+   or an accent link with a 44px hit area.  <div class="sh-sec"><h3>Doel</h3><a href="#">Wijzigen</a></div> */
+.sh-sec{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:20px 4px 8px}
+.sh-sec h3{font:600 .7647rem/1.0588rem var(--font);color:var(--ink-2)}
+.sh-sec>a,.sh-sec>span{position:relative;display:inline-flex;align-items:center;gap:1px;font:var(--t-footnote);color:var(--ink-3);white-space:nowrap}
+.sh-sec>a{font-weight:600;color:var(--accent)}
+.sh-sec>a::after{content:"";position:absolute;inset:-13px -8px}
+
+/* footer actions (never glass): full-width verb button(s) at the end of an action sheet */
+.sh-actions{display:flex;gap:8px;margin-top:auto;padding-top:20px}
+.sh-actions .btn-ink{flex:1}
+.sh-caption{font:var(--t-footnote);color:var(--ink-3);text-align:center;margin-top:10px}
+
+@media (min-width:900px){
+  .sheet{left:50%;right:auto;bottom:auto;top:50%;width:min(560px, calc(100vw - 48px));transform:translate(-50%,-50%);border-radius:26px;animation:fade-in 250ms ease both}
+  .sheet-grabber{display:none}
+}
+
+
+/* --------------------------------------------------------------------------
+   20b. Form controls — capsules (DESIGN §4)
+   Field (52px, label left, value right):
+     <label class="field [is-focus]"><span class="field-label">In november</span><span class="field-value amt"><span class="cur">€</span>30,00</span></label>
+     <p class="field-foot">Uitleg onder het veld.</p>
+   Inline field (38px, in rows and tables): <span class="field-sm amt [is-focus]" role="textbox"><span class="cur">€</span>-25,00</span>
+   Quick amounts (3 equal two-line capsules under a field; the label says what a tap does: "+€ 38,00" adds, "€ 31,20" sets):
+     <div class="quick-amts" role="group" aria-label="Snel toewijzen">
+       <button><small><svg class="i"><use href="#i-zap"/></svg>Nog nodig</small><span class="amt">+€ 38,00</span></button>
+       <button><small>Vorige maand</small><span class="amt">€ 30,00</span></button> <button>…Gemiddeld…</button></div>
+   -------------------------------------------------------------------------- */
+.field{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;height:52px;padding:0 20px;border-radius:26px;background:var(--sunken)}
+.field-label{font:var(--t-body);color:var(--ink-2);white-space:nowrap}
+.field-value{display:inline-flex;align-items:baseline;gap:4px;font:600 1.2941rem/1 var(--font);letter-spacing:-.01em;color:var(--ink)}
+.field-value .cur{font-size:.77em;font-weight:500;color:var(--ink-2)}
+.field.is-focus{box-shadow:inset 0 0 0 1.5px var(--accent);background:var(--surface)}
+.field.is-focus .field-value::after{content:"";align-self:center;width:2px;height:24px;margin-left:1px;border-radius:1px;background:var(--accent)}
+.field-foot{font:var(--t-footnote);color:var(--ink-2);margin:8px 4px 0}
+.field-sm{display:inline-flex;align-items:center;justify-content:flex-end;gap:4px;min-width:104px;height:38px;padding:0 14px;border-radius:19px;
+  background:var(--sunken);font:500 1rem/1 var(--font);color:var(--ink);cursor:text;white-space:nowrap}
+.field-sm .cur{color:var(--ink-2);font-weight:400}
+.field-sm.is-focus,.sheet .card .field-sm.is-focus{background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--accent), 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent)}
+.quick-amts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.quick-amts>button{all:unset;box-sizing:border-box;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  height:52px;padding:0 8px;border-radius:26px;background:var(--sunken);text-align:center;cursor:pointer;min-width:0;transition:transform 120ms ease}
+.quick-amts small{display:inline-flex;align-items:center;gap:3px;font:500 .7647rem/1rem var(--font);color:var(--ink-2);white-space:nowrap}
+.quick-amts small svg.i{width:13px;height:13px;stroke-width:2.2;color:var(--warn)}
+.quick-amts .amt{font:600 .9412rem/1.2353rem var(--font);color:var(--ink)}
+.quick-amts>button:active{transform:scale(.97)}
+
+
+/* --------------------------------------------------------------------------
+   20c. Selection — radio rows, checkmark lists
+   Radio row (accent radio, accent-soft row):
+     <section class="card" role="radiogroup"><label class="row choice is-on">tile · row-main · row-trail ·
+       <span class="radio" role="radio" aria-checked="true"><svg class="i"><use href="#i-check"/></svg></span></label>…</section>
+   Checkmark list (iOS: check on the chosen row, e.g. Weergave › Glas):
+     <label class="lrow sel"><input type="radio" name="g" checked>[preview]<span class="sel-text"><span class="sel-title">Helder</span><span class="sel-sub">…</span></span>
+       <svg class="i sel-check"><use href="#i-check"/></svg></label>
+   -------------------------------------------------------------------------- */
+.radio{position:relative;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--hair-strong);display:grid;place-items:center;flex:none}
+.radio svg.i{width:14px;height:14px;stroke-width:2.6;color:var(--surface);opacity:0}
+.is-on .radio{background:var(--accent);box-shadow:none}
+.is-on .radio svg.i{opacity:1}
+.choice{grid-template-columns:36px minmax(0,1fr) auto 24px;cursor:pointer}
+.choice.is-on{background:var(--accent-soft)}
+.choice .row-amt{text-align:right}
+.choice .row-note{color:var(--ink-3)}
+.choice.is-on .row-note{color:var(--ink);font-weight:600}
+.sel{gap:14px;cursor:pointer}
+.sel input{position:absolute;opacity:0;pointer-events:none}
+.sel-text{flex:1;min-width:0;display:flex;flex-direction:column}
+.sel-title{font:var(--t-body)}
+.sel-sub{font:var(--t-footnote);color:var(--ink-2);margin-top:2px}
+.sel-check{width:22px;height:22px;flex:none;color:var(--accent);stroke-width:2.4;opacity:0}
+.sel input:checked ~ .sel-check{opacity:1}
+
+
+/* --------------------------------------------------------------------------
+   20d. Breakdown + progress ring
+   Breakdown (three columns, hairline dividers; e.g. Over van oktober + Toegewezen − Activiteit = the hero number):
+     <dl class="card breakdown"><div><dt>Over van oktober</dt><dd class="amt">€ 180,00</dd></div><div>…</div><div>…</div></dl>
+   Ring (target progress; --ring-size 60 phone / 72 desktop). Arcs: .r-fill = funded (--bar-avail), .r-need = still needed (hatched amber):
+     <div class="ring-wrap"><svg class="ring" viewBox="0 0 64 64" aria-hidden="true"><circle class="r-track" cx="32" cy="32" r="27"/>
+       <path class="r-need" d="…"/><path class="r-fill" d="…"/></svg><span class="ring-pct amt">85%</span></div>
+   -------------------------------------------------------------------------- */
+.breakdown{display:grid;grid-template-columns:1.32fr 1fr 1fr;margin:16px 0 0;padding:0;border-radius:20px}
+.breakdown>div{position:relative;display:flex;flex-direction:column;gap:2px;padding:11px 12px 12px 14px;min-width:0}
+.breakdown>div+div::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:.5px;background:var(--hair-strong)}
+.breakdown dt{font:var(--t-footnote);color:var(--ink-2);white-space:nowrap}
+.breakdown dd{margin:0;font:var(--t-body);font-weight:500}
+.ring-wrap{--ring-size:60px;position:relative;width:var(--ring-size);height:var(--ring-size);flex:none}
+.ring{display:block;width:100%;height:100%}
+.ring circle,.ring path{fill:none;stroke-width:6}
+.ring .r-track{stroke:var(--sunken)}
+.sheet .card .ring .r-track{stroke:var(--sunken-2)}
+.ring .r-fill{stroke:var(--bar-avail);stroke-linecap:round}
+.ring .r-need{stroke:var(--warn-bar);stroke-dasharray:2.2 2.2}
+.ring-pct{position:absolute;inset:0;display:grid;place-items:center;font:600 .7647rem/1 var(--font)}
+html.desktop .ring-wrap{--ring-size:72px}
+html.desktop .ring-pct{font-size:15px}
+
+
+/* --------------------------------------------------------------------------
+   21. Grouped settings list (Meer, menus in sheets) — header outside, 52px rows, 30px neutral glyph tiles
+   <h3 class="list-head">Indelen</h3>
+   <section class="card list">
+     <a class="lrow" href="#"><span class="tile tile-neutral lrow-tile"><svg class="i"><use href="#i-tag"/></svg></span>
+       <span class="lrow-title">Categorieën</span><span class="lrow-value">54</span><span class="row-chev"><svg class="i"><use href="#i-chev-r"/></svg></span></a>
+     <label class="lrow">… <span class="switch"><input type="checkbox" checked><i></i></span></label>
+   </section>
+   <p class="list-foot">Uitleg onder de groep.</p>
+   -------------------------------------------------------------------------- */
+.list-head{font:600 .7647rem/1.0588rem var(--font);color:var(--ink-2);margin:26px 16px 8px 4px}
+.list-foot{font:var(--t-footnote);color:var(--ink-3);margin:8px 16px 0 4px}
+.lrow{position:relative;display:flex;align-items:center;gap:12px;min-height:52px;padding:0 16px;--row-inset:58px}
+.card > .lrow + .lrow::before{content:"";position:absolute;top:0;left:var(--row-inset);right:0;height:.5px;background:var(--hair)}
+.list.no-tiles .lrow{--row-inset:16px}
+.lrow-tile.tile{width:30px;height:30px;border-radius:8px}
+.lrow-tile.tile svg.i{width:18px;height:18px}
+.lrow-title{flex:1;min-width:0;font:var(--t-body)}
+.lrow-value{font:var(--t-body);color:var(--ink-2);white-space:nowrap}
+.lrow .row-chev{margin-left:-6px}
+.lrow-danger .lrow-title{color:var(--neg)}
+/* two-line settings row: <span class="lrow-text"><span class="lrow-title">Onthoud deze verdeling</span><span class="lrow-sub">voor Esso</span></span> */
+.lrow:has(> .lrow-text){min-height:60px;padding-top:8px;padding-bottom:8px}
+.lrow-text{flex:1;min-width:0;display:flex;flex-direction:column}
+.lrow-text .lrow-title{flex:none}
+.lrow-sub{font:var(--t-footnote);color:var(--ink-2);margin-top:1px}
+/* status line under a list or at the end of a page (sync state): green check + footnote. .center centres it (page end).
+   <p class="status-foot"><svg class="i"><use href="#i-check-c"/></svg><span>Laatst bijgewerkt vandaag 07:15 · Rabobank</span></p> */
+.status-foot{display:flex;align-items:flex-start;gap:5px;margin:8px 16px 0 4px;font:var(--t-footnote);color:var(--ink-3)}
+.status-foot svg.i{width:15px;height:15px;stroke-width:2;color:var(--pos);flex:none;margin-top:1.5px}
+.status-foot.center{justify-content:center;text-align:center;margin:28px 0 0}
+a.lrow:active,label.lrow:active{background:color-mix(in srgb, var(--ink) 4%, transparent)}
+.card > .lrow:first-child{border-top-left-radius:inherit;border-top-right-radius:inherit}
+.card > .lrow:last-child{border-bottom-left-radius:inherit;border-bottom-right-radius:inherit}
+.switch{position:relative;display:inline-block;width:51px;height:31px;flex:none}
+.switch input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.switch i{position:absolute;inset:0;border-radius:16px;background:var(--sunken);box-shadow:inset 0 0 0 .5px var(--hair-strong);transition:background .2s}
+.switch i::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.18), 0 0 0 .5px rgba(0,0,0,.04);transition:transform 250ms var(--ease-spring)}
+.switch input:checked + i{background:var(--accent)}
+.switch input:checked + i::after{transform:translateX(20px)}
+
+
+/* --------------------------------------------------------------------------
+   22. Empty state — 44px line glyph, title 17/600, one sentence, one text button
+   <div class="empty"><svg class="i"><use href="#i-search"/></svg><h3>Geen transacties</h3><p>Niets gevonden voor deze filter.</p><a class="btn-link" href="#">Filter wissen</a></div>
+   -------------------------------------------------------------------------- */
+.empty{display:flex;flex-direction:column;align-items:center;text-align:center;padding:36px 24px 28px}
+.empty>svg.i{width:44px;height:44px;stroke-width:1.5;color:var(--ink-3)}
+.empty h3{font:var(--t-headline);margin-top:12px}
+.empty p{font:var(--t-subhead);color:var(--ink-2);margin-top:4px;max-width:280px}
+.empty .btn-link{margin-top:4px}
+
+
+/* --------------------------------------------------------------------------
+   23. Toast — glass-free capsule above the tab bar
+   <div class="toast" role="status">Categorie gewijzigd<button class="toast-action">Ongedaan maken</button></div>
+   -------------------------------------------------------------------------- */
+.toast{position:fixed;z-index:70;left:50%;bottom:calc(var(--tabbar-b) + var(--tabbar-h) + 12px);transform:translateX(-50%);max-width:calc(100vw - 32px);
+  display:flex;align-items:center;gap:14px;min-height:44px;padding:0 8px 0 18px;border-radius:22px;background:var(--toast-bg);color:var(--toast-ink);
+  font:500 .8824rem/1.1765rem var(--font);white-space:nowrap;box-shadow:0 10px 30px -10px rgba(20,15,10,.45)}
+@media (prefers-color-scheme: dark){ .toast{box-shadow:inset 0 0 0 .5px var(--hair-strong), 0 10px 30px -10px rgba(0,0,0,.7)} }
+.toast-action{all:unset;position:relative;padding:0 10px;height:44px;display:inline-flex;align-items:center;font-weight:600;color:var(--toast-action);cursor:pointer}
+.toast:not(:has(.toast-action)){padding-right:18px}
+
+
+/* --------------------------------------------------------------------------
+   24. Small helpers
+   -------------------------------------------------------------------------- */
+.pos{color:var(--pos)} .neg{color:var(--neg)} .warn{color:var(--warn)} .accent{color:var(--accent)}
+.ink-2{color:var(--ink-2)} .ink-3{color:var(--ink-3)}
+.delta{display:inline-flex;align-items:center;gap:1px;font-weight:600;white-space:nowrap}
+.delta svg.i{width:16px;height:16px;stroke-width:2.2}
+
+
+/* Split allocation bar (split editor): one segment per part, muted category fills, same order as the rows. No dots anywhere else.
+   <div class="alloc" role="img" aria-label="Verdeling: Brandstof 65%, Boodschappen 35%">
+     <i style="flex:25;--cat-fill-l:#9D784D;--cat-fill-d:#CAA377"></i><i style="flex:13.35;--cat-fill-l:…;--cat-fill-d:…"></i></div> */
+.alloc{display:flex;gap:2px;height:10px}
+.alloc>i{display:block;min-width:4px;border-radius:3px;background:var(--cat-fill-l, var(--bar-spent))}
+.alloc>i:first-child{border-radius:5px 3px 3px 5px}
+.alloc>i:last-child{border-radius:3px 5px 5px 3px}
+.alloc>i:only-child{border-radius:5px}
+@media (prefers-color-scheme: dark){ .alloc>i{background:var(--cat-fill-d, var(--bar-spent))} }
+
+
+/* --------------------------------------------------------------------------
+   26. Desktop shell (DESIGN §8 Desktop, ≥ 900px) — identical on every desktop page
+   <html lang="nl" class="desktop">  (16px root)
+   <nav class="sidebar">…</nav>   floating inset graphite sidebar (inset 10, r22, slab colours, monochrome icons)
+   <main class="dmain"><header class="dtb"><div class="dtb-titles"><h1 class="dtb-title">…</h1><p class="dtb-sub">…</p></div>
+       <div class="dtb-actions">[.mswitch] <div class="glass dcap">tb-btns</div></div></header> … </main>
+   Table rows: <div class="tcol" style="--cols:36px minmax(0,1fr) 104px 104px 118px"> .tcap / .ghead / .card > a.trw (aria-selected) </div>
+   Inspector: <aside class="insp"><div class="insp-scroll">paper cards</div><div class="insp-fade"></div></aside>
+   Slab range control: <div class="range" role="group"><button aria-pressed="true">1J</button>…</div>
+   -------------------------------------------------------------------------- */
+html.desktop{font-size:16px;--sb-inset:10px;--sb-w:236px;--pad-l:calc(var(--sb-inset) + var(--sb-w) + 28px);--pad-r:28px;--tb-h:84px}
+html.desktop body{min-height:100vh}
+
+.sidebar{position:fixed;z-index:60;top:var(--sb-inset);bottom:var(--sb-inset);left:var(--sb-inset);width:var(--sb-w);display:flex;flex-direction:column;
+  padding:16px 10px 10px;border-radius:22px;color:var(--on-gr);background:linear-gradient(180deg,var(--gr-top),var(--gr));box-shadow:var(--gr-rim),var(--gr-shadow)}
+.sb-brand{display:flex;align-items:center;gap:10px;height:36px;padding:0 8px;margin-bottom:16px}
+.sb-mark{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none;background:var(--cream);color:var(--on-cream);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 2px 6px -2px rgba(0,0,0,.45)}
+.sb-mark svg.i{width:19px;height:19px;stroke-width:2.1}
+.sb-name{font:700 17px/22px var(--font);letter-spacing:-.01em}
+.sb-nav{display:flex;flex-direction:column;gap:2px}
+.sb-item{position:relative;display:flex;align-items:center;gap:11px;height:38px;padding:0 10px;border-radius:12px;font:500 15px/20px var(--font);color:var(--on-gr-2)}
+.sb-item svg.i{width:20px;height:20px;color:var(--on-gr-3)}
+.sb-item:hover{background:rgba(255,255,255,.05)}
+.sb-item[aria-current="page"]{background:rgba(255,255,255,.10);color:var(--on-gr);box-shadow:inset 0 .5px 0 rgba(255,255,255,.07)}
+.sb-item[aria-current="page"] svg.i{color:var(--on-gr)}
+.sb-count{margin-left:auto;font:500 13px/1 var(--font);font-variant-numeric:tabular-nums;color:var(--on-gr-3)}
+.sb-head{font:600 13px/18px var(--font);color:var(--on-gr-3);padding:0 10px;margin:24px 0 6px}
+.sb-foot{margin-top:auto;display:flex;align-items:center;gap:10px;padding:12px 2px 0 10px;border-top:.5px solid var(--gr-hair)}
+.sb-dot{width:8px;height:8px;border-radius:50%;flex:none;background:#7FC29E;box-shadow:0 0 0 3px rgba(127,194,158,.18)}
+.sb-sync{display:flex;flex-direction:column;flex:1;min-width:0}
+.sb-sync b{font:500 13px/18px var(--font);color:var(--on-gr)}
+.sb-sync small{font:400 12px/16px var(--font);color:var(--on-gr-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-btn{all:unset;position:relative;width:32px;height:32px;border-radius:16px;display:grid;place-items:center;flex:none;color:var(--on-gr-2);cursor:pointer}
+.sb-btn svg.i{width:18px;height:18px}
+.sb-btn:hover{background:rgba(255,255,255,.08)}
+
+.dmain{padding:0 var(--pad-r) 56px var(--pad-l);max-width:calc(var(--pad-l) + 1220px)}
+.dtb{position:sticky;top:0;z-index:30;height:var(--tb-h);display:flex;align-items:center;justify-content:space-between;gap:20px;background:var(--bg)}
+.dtb::after{content:"";position:absolute;left:0;right:0;top:100%;height:28px;pointer-events:none;opacity:0;transition:opacity .2s;
+  background:linear-gradient(to bottom,var(--bg),color-mix(in srgb,var(--bg) 55%,transparent) 45%,transparent)}
+html.is-scrolled .dtb::after{opacity:1}
+.dtb-titles{min-width:0}
+.dtb-title{font:700 28px/34px var(--font);letter-spacing:-.012em;white-space:nowrap}
+.dtb-title .yr{font-weight:400;color:var(--ink-3)}
+.dtb-sub{font:400 14px/19px var(--font);color:var(--ink-2);margin-top:1px;white-space:nowrap}
+.dtb-actions{display:flex;align-items:center;gap:10px;flex:none}
+/* the one persistent glass element on desktop: in the toolbar's flow (position:relative), not fixed */
+.dcap{position:relative;z-index:1;height:40px;border-radius:20px;padding:2px;display:flex;align-items:center}
+.dcap .tb-btn{width:40px;height:36px;border-radius:18px}
+.dcap .tb-btn svg.i{width:20px;height:20px}
+.dcap .tb-btn[aria-disabled="true"]{color:var(--ink-3);opacity:.55;cursor:default}
+.dcap .tb-sep{margin:11px 2px}
+/* month switcher: sunken capsule, never glass */
+.mswitch{display:flex;align-items:center;height:36px;padding:0 2px;border-radius:18px;background:var(--sunken)}
+.ms-btn{all:unset;position:relative;width:32px;height:32px;border-radius:16px;display:grid;place-items:center;color:var(--ink-2);cursor:pointer}
+.ms-btn svg.i{width:18px;height:18px;stroke-width:2.2}
+.ms-btn:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.ms-now{all:unset;position:relative;height:32px;padding:0 8px;display:grid;place-items:center;font:600 14px/1 var(--font);color:var(--ink);cursor:pointer}
+/* slab range control (1M 3M 6M 1J Alles) */
+.range{display:flex;padding:2px;border-radius:15px;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.10)}
+.range button{all:unset;position:relative;height:26px;padding:0 10px;border-radius:13px;font:600 12px/26px var(--font);color:var(--on-gr-3);cursor:pointer}
+.range button[aria-pressed="true"]{background:rgba(255,255,255,.14);color:var(--on-gr);box-shadow:inset 0 .5px 0 rgba(255,255,255,.10)}
+
+/* table: caption, group head, row (selected = inset rounded accent-soft fill, macOS 26 list selection) */
+.tcol{--cols:36px minmax(0,1fr) 104px 104px 118px}
+.tcap{position:sticky;top:var(--tb-h);z-index:31;display:grid;grid-template-columns:var(--cols);column-gap:12px;align-items:center;height:34px;margin-top:10px;padding:0 16px;
+  background:var(--bg);font:600 13px/18px var(--font);color:var(--ink-3)}
+.tcap::after{content:"";position:absolute;left:0;right:0;top:100%;height:18px;pointer-events:none;background:linear-gradient(var(--bg),transparent)}
+.tcap>:first-child{grid-column:1 / 3;display:flex;align-items:center}
+.tcap .num{text-align:right}
+.ghead{display:grid;grid-template-columns:var(--cols);column-gap:12px;align-items:center;min-height:30px;margin:20px 0 8px;padding:0 16px}
+.tcap + .ghead{margin-top:6px}
+.ghead .group-name{grid-column:1 / 3;margin-left:-12px;gap:6px}
+.ghead .g-meta{font:400 13px/18px var(--font);color:var(--ink-3);margin-left:4px}
+.ghead.collapsed{margin-bottom:0}
+.ghead .num{text-align:right;font:500 15px/20px var(--font);color:var(--ink-2)}
+.ghead .num.amt-zero{color:var(--ink-3)}
+.trw{position:relative;display:grid;grid-template-columns:var(--cols);column-gap:12px;align-items:center;min-height:62px;padding:10px 16px}
+.card > .trw + .trw::before{content:"";position:absolute;top:0;left:64px;right:0;height:.5px;background:var(--hair)}
+.card > .trw:first-child{border-top-left-radius:inherit;border-top-right-radius:inherit}
+.card > .trw:last-child{border-bottom-left-radius:inherit;border-bottom-right-radius:inherit}
+a.trw:hover{background:color-mix(in srgb,var(--ink) 2.5%,transparent)}
+.trw-main{display:flex;flex-direction:column;gap:6px;min-width:0}
+.trw-name{font:400 1rem/1.3rem var(--font);min-width:0;overflow-wrap:anywhere}     /* category names wrap, never ellipsis */
+.trw-sub{display:flex;align-items:center;gap:10px;min-height:16px;min-width:0}
+.trw-sub .bar{width:136px;flex:none}
+.trw-meta{font:var(--t-footnote);color:var(--ink-2);min-width:0}
+.trw .num{justify-self:end;text-align:right;font:500 1rem/1.3rem var(--font);color:var(--ink)}
+.trw .num.amt-zero{color:var(--ink-3);font-weight:400}
+.trw .pill{justify-self:end;margin-right:-4px;font:600 15px/1 var(--font)}
+.trw .field-sm{min-width:0;height:34px;margin:-4px -14px -4px 0}
+.trw[aria-selected="true"]::after{content:"";position:absolute;z-index:0;inset:3px 6px;border-radius:14px;background:var(--accent-soft)}
+.trw[aria-selected="true"]>*{position:relative;z-index:1}
+.trw[aria-selected="true"]::before,.trw[aria-selected="true"] + .trw::before{display:none}
+
+/* inspector: paper cards, sticky, bottom fade */
+.insp{position:sticky;top:var(--tb-h);z-index:31;height:calc(100vh - var(--tb-h) - 10px)}
+.insp-scroll{height:100%;overflow:auto;scrollbar-width:none;padding:1px 1px 72px;display:flex;flex-direction:column;gap:12px}
+.insp-scroll::-webkit-scrollbar{display:none}
+.insp-fade{position:absolute;left:-6px;right:-6px;bottom:0;height:88px;pointer-events:none;
+  background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 0%,transparent),color-mix(in srgb,var(--bg) 70%,transparent) 45%,var(--bg) 90%)}
+
+
+/* --------------------------------------------------------------------------
+   25. Motion preferences — fades only
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce){
+  .tab-lens,.switch i::after,.btn,.quick-amts>button{transition:none}
+  .btn:active,.quick-amts>button:active{transform:none}
+  .sheet{animation:fade-in 200ms ease both}
+  .topbar-title{transform:none}
+}

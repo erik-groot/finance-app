@@ -1,0 +1,7 @@
+/* ---- cover-overspending sheet (page-specific; .choice/.radio/.field/.sh-actions come from kit.css) ---- */
+.cover-target{grid-template-columns:36px minmax(0,1fr);margin-top:4px;padding-right:12px}
+.cover-target .row-line{align-items:center}
+.cover-target .pill{flex:none}
+.choice .row-meta svg.i{margin-right:3px}
+.more-row{grid-template-columns:36px minmax(0,1fr) auto}
+.more-row .row-title{color:var(--accent)}

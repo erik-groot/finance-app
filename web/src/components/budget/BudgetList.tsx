@@ -1,48 +1,75 @@
-// Phone layout of the month: one card per group (collapsible, with the group's Beschikbaar), rows with
-// Dot + name + Available pill + progress bar + hint, the "Niet gecategoriseerd" envelope and hidden categories.
+// Phone layout of the month (DESIGN §6 Budget row, budget.html): a column caption, then per group (stored order,
+// name exactly as stored) a header with its Beschikbaar total and a card of budget rows: tile · name ·
+// Beschikbaar (amount, or a pill for underfunded/overspent) · 4px bar · data-generated meta line.
+// Plus the "Niet gecategoriseerd" envelope and the hidden categories.
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import type { BudgetCategoryRow, BudgetMonthResponse } from '../../../../shared/types.ts';
 import { firstDayOfMonth, lastDayOfMonth } from '../../../../shared/dates.ts';
+import { formatCents } from '../../../../shared/money.ts';
 import { plural } from '../../lib/format.ts';
 import { buildHash } from '../../lib/route.ts';
+import { CategoryTile, categoryLabel } from '../CategoryTile.tsx';
 import { Icon } from '../icons.tsx';
-import { Amount, cx, Dot, EmptyState } from '../ui.tsx';
-import { hiddenRows, type BudgetView, VIEW_LABELS, visibleGroups } from './logic.ts';
-import { EnvPill, ProgressBar, RowPill } from './parts.tsx';
+import { cx, EmptyState } from '../ui.tsx';
+import { hiddenRows, progressParts, rowMeta, type BudgetView, VIEW_LABELS, visibleGroups } from './logic.ts';import { AvailAmount, BudgetBar, MetaLine, rowAriaLabel } from './parts.tsx';
 
-export function CategoryRowButton(props: { row: BudgetCategoryRow; onOpen: (id: number) => void; showBar: boolean; muted?: boolean }): JSX.Element {
+export function BudgetRow(props: {
+  row: BudgetCategoryRow;
+  month: string;
+  editable: boolean;
+  dayFraction: number | null;
+  showBar: boolean;
+  onOpen: (id: number) => void;
+  onCover?: (row: BudgetCategoryRow) => void;
+  muted?: boolean;
+}): JSX.Element {
   const r = props.row;
+  const meta = rowMeta(r, { month: props.month, editable: props.editable && !!props.onCover });
+  const bar = props.showBar && progressParts(r, props.dayFraction) !== null;
   return (
-    <button type="button" class={cx('bud-row', props.muted && 'is-muted-row')} onClick={() => props.onOpen(r.id)}>
-      <span class="bud-row-top">
-        <Dot color={r.color} />
-        <span class="bud-name truncate">{r.name}</span>
-        {r.note && <Icon name="note" size={13} class="muted bud-note-icon" label="Heeft een notitie" />}
-        <RowPill row={r} />
-      </span>
-      {props.showBar && <ProgressBar row={r} />}
-      {r.hint && <span class={cx('bud-hint', `hint-${r.state}`)}>{r.hint}</span>}
-    </button>
+    <div class={cx('brow', props.muted && 'is-muted-row', !bar && !meta && 'brow-solo')}>
+      <CategoryTile name={r.name} color={r.color} />
+      <button type="button" class="brow-name" aria-label={rowAriaLabel(r, meta)} onClick={() => props.onOpen(r.id)}>
+        {categoryLabel(r.name)}
+        {r.note && <Icon name="note" size={14} class="brow-note" />}
+      </button>
+      <AvailAmount row={r} class="brow-amt" />
+      {bar && <BudgetBar row={r} dayFraction={props.dayFraction} />}
+      {meta && <MetaLine meta={meta} class="brow-meta" onCover={props.onCover ? () => props.onCover?.(r) : undefined} />}
+    </div>
   );
 }
 
-/** The pseudo-envelope for uncategorised activity on budget accounts. */
-export function UncategorizedRow(props: { m: BudgetMonthResponse }): JSX.Element | null {
+/** The pseudo-envelope for uncategorised activity on budget accounts (a single-row card above the groups). */
+export function UncategorizedRow(props: { m: BudgetMonthResponse; desktop?: boolean }): JSX.Element | null {
   const u = props.m.uncategorized;
   if (u.activityCents === 0 && u.availableCents === 0) return null;
   const href = buildHash('/transactions', { uncategorized: true, from: firstDayOfMonth(props.m.month), to: lastDayOfMonth(props.m.month) });
-  const state = u.availableCents < 0 ? 'overspent' : u.availableCents > 0 ? 'funded' : 'zero';
+  const neg = u.availableCents < 0;
+  // Laid out like a budget row (title + amount on one line, the meta line under both), so "Zonder categorie"
+  // and the pill fit next to each other on a phone; the accent "Indelen" says where the row leads.
   return (
-    <a class="bud-uncat" href={href}>
-      <span class="bud-uncat-icon" aria-hidden="true"><Icon name="alert" size={16} /></span>
-      <span class="grow">
-        <span class="block bud-name">Niet gecategoriseerd</span>
-        <small class="hint">{u.count > 0 ? `${plural(u.count, 'transactie', 'transacties')} zonder categorie` : 'Zonder categorie'} · nu indelen</small>
-      </span>
-      <EnvPill cents={u.availableCents} state={state} />
-      <Icon name="chevronRight" size={16} class="muted" />
+    <a class="card card-1 brow bud-uncat" href={href} aria-label={`Zonder categorie: ${formatCents(u.availableCents)}${u.count > 0 ? `, ${plural(u.count, 'transactie', 'transacties')}` : ''}. Indelen`}>
+      <span class="tile tile-uncat" aria-hidden="true">?</span>
+      <span class="brow-name">Zonder categorie</span>
+      {neg ? (
+        <span class="pill pill-neg brow-amt">
+          <Icon name="minusCircle" size={14} strokeWidth={2.2} /><span class="amt">{formatCents(u.availableCents)}</span>
+        </span>
+      ) : <span class={cx('brow-amt amt', u.availableCents === 0 && 'amt-zero')}>{formatCents(u.availableCents)}</span>}
+      <span class="brow-meta">{u.count > 0 ? `${plural(u.count, 'transactie', 'transacties')} · ` : ''}<span class="meta-link">Indelen</span></span>
     </a>
+  );
+}
+
+/** "Categorie │ = tempo t/m vandaag … Beschikbaar"; the pace key only when a row shows the tick. */
+export function ColCaption(props: { pace: boolean; right?: string }): JSX.Element {
+  return (
+    <div class="col-caption" aria-hidden="true">
+      <span>Categorie{props.pace && <span class="pace-key"><i />= tempo t/m vandaag</span>}</span>
+      <span>{props.right ?? 'Beschikbaar'}</span>
+    </div>
   );
 }
 
@@ -52,50 +79,56 @@ export function BudgetList(props: {
   collapsed: number[];
   onToggleGroup: (id: number) => void;
   onOpen: (id: number) => void;
+  onCover?: (row: BudgetCategoryRow) => void;
   showBars: boolean;
+  editable: boolean;
+  dayFraction: number | null;
 }): JSX.Element {
   const { m } = props;
   const [showHidden, setShowHidden] = useState(false);
   const groups = visibleGroups(m.groups, props.view);
   const hidden = hiddenRows(m.groups);
   const hiddenTotal = hidden.reduce((s, c) => s + c.availableCents, 0);
+  const pace = props.showBars && props.dayFraction !== null
+    && groups.some(({ rows }) => rows.some((r) => progressParts(r, props.dayFraction)?.pace != null));
 
+  const rowProps = { month: m.month, editable: props.editable, dayFraction: props.dayFraction, showBar: props.showBars, onOpen: props.onOpen, onCover: props.onCover };
   return (
     <div class="bud-list">
-      {props.view === 'all' && <UncategorizedRow m={m} />}
       {groups.length === 0 && (
         props.view === 'all'
-          ? <EmptyState compact icon="tag" title="Nog geen categorieën" actions={<a class="btn btn-secondary btn-sm" href="#/settings/categories">Categorieën beheren</a>}>Maak uitgavencategorieën aan; elke categorie wordt een potje in je budget.</EmptyState>
-          : <EmptyState compact icon="filter" title={`Niets in “${VIEW_LABELS[props.view]}”`}>Geen categorieën die hierbij passen in deze maand.</EmptyState>
+          ? <EmptyState icon="tag" title="Nog geen categorieën" actions={<a class="btn-link" href="#/settings/categories">Categorieën beheren</a>}>Maak uitgavencategorieën aan; elke categorie wordt een potje in je budget.</EmptyState>
+          : <EmptyState icon="filter" title={`Niets in “${VIEW_LABELS[props.view]}”`}>Geen categorieën die hierbij passen in deze maand.</EmptyState>
       )}
+      {groups.length > 0 && <ColCaption pace={pace} />}
       {groups.map(({ group, rows }) => {
-        const open = !props.collapsed.includes(group.id) || props.view !== 'all';
+        const filtered = props.view !== 'all';
+        const open = !props.collapsed.includes(group.id) || filtered;
         return (
-          <section class="card card-flush bud-group" key={group.id}>
-            <button type="button" class="bud-group-head" aria-expanded={open ? 'true' : 'false'} onClick={() => props.onToggleGroup(group.id)} disabled={props.view !== 'all'}>
-              <Icon name="chevronDown" size={16} class={cx('bud-caret', !open && 'is-closed')} />
-              <span class="bud-group-name truncate">{group.name}</span>
-              <span class="bud-group-total">
-                <small>Beschikbaar</small>
-                <Amount cents={group.availableCents} class={cx(group.availableCents < 0 && 'amt-neg')} />
-              </span>
-            </button>
+          <section class="bud-group" key={group.id} aria-label={group.name}>
+            <h3 class="group-head-h">
+              <button type="button" class="group-head" aria-expanded={open ? 'true' : 'false'} onClick={() => props.onToggleGroup(group.id)} disabled={filtered}>
+                <span class="group-name">{group.name}{!filtered && <Icon name={open ? 'chevronDown' : 'chevronRight'} size={16} />}</span>
+                <span class={cx('group-total amt', group.availableCents === 0 && 'amt-zero', group.availableCents < 0 && 'neg')}>{formatCents(group.availableCents)}</span>
+              </button>
+            </h3>
             {open && (
-              <div class="bud-rows">
-                {rows.length === 0 ? <p class="muted small pad">Geen zichtbare categorieën.</p> : rows.map((r) => <CategoryRowButton key={r.id} row={r} onOpen={props.onOpen} showBar={props.showBars} />)}
-              </div>
+              rows.length === 0
+                ? <p class="bud-group-empty">Geen zichtbare categorieën.</p>
+                : <div class="card">{rows.map((r) => <BudgetRow key={r.id} row={r} {...rowProps} />)}</div>
             )}
           </section>
         );
       })}
       {props.view === 'all' && hidden.length > 0 && (
-        <section class={cx('bud-hidden', showHidden && 'card card-flush')}>
-          <button type="button" class="bud-hidden-toggle" aria-expanded={showHidden ? 'true' : 'false'} onClick={() => setShowHidden(!showHidden)}>
-            <Icon name={showHidden ? 'eye' : 'eyeOff'} size={16} />
-            <span class="grow">Verborgen categorieën ({hidden.length}) · <Amount cents={hiddenTotal} /></span>
-            <Icon name="chevronDown" size={16} class={cx('bud-caret', !showHidden && 'is-closed')} />
-          </button>
-          {showHidden && <div class="bud-rows">{hidden.map((r) => <CategoryRowButton key={r.id} row={r} onOpen={props.onOpen} showBar={false} muted />)}</div>}
+        <section class="bud-group bud-hidden">
+          <h3 class="group-head-h">
+            <button type="button" class="group-head" aria-expanded={showHidden ? 'true' : 'false'} onClick={() => setShowHidden(!showHidden)}>
+              <span class="group-name">Verborgen categorieën ({hidden.length})<Icon name={showHidden ? 'chevronDown' : 'chevronRight'} size={16} /></span>
+              <span class={cx('group-total amt', hiddenTotal === 0 && 'amt-zero')}>{formatCents(hiddenTotal)}</span>
+            </button>
+          </h3>
+          {showHidden && <div class="card">{hidden.map((r) => <BudgetRow key={r.id} row={r} {...rowProps} showBar={false} muted />)}</div>}
         </section>
       )}
     </div>

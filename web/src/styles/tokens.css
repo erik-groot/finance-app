@@ -1,0 +1,226 @@
+/* Financiën · Grafiet & Papier tokens (design/DESIGN.md §2–5, design/mockups/final/kit.css).
+   Light first, dark under prefers-color-scheme. Paper for content, glass for chrome.
+   color-mix() is fine on the targets (iOS 26, current desktop browsers); where a colour matters, a plain
+   declaration comes first as the fallback. (The pre-redesign token aliases were removed once every view
+   used the kit names.) */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---- canvas + content (DESIGN §2) ---- */
+  --bg: #F3F1EC;
+  --surface: #FDFCFA;
+  --surface-2: #F7F5F1;
+  --sunken: #ECE9E3;
+  --sunken-2: #ECE9E3;            /* inputs + neutral tiles inside --surface-2 panels in sheets (dark: one step up) */
+  --scrim: rgba(0, 0, 0, 0.20);   /* sheet scrim, never blurred */
+  --hair: rgba(41, 35, 27, 0.10);
+  --hair-strong: rgba(41, 35, 27, 0.16);
+  --ink: #1F1E1B;
+  --ink-2: #64605A;
+  --ink-3: #6F6A63;               /* ≥ 4.5:1 on --bg and --surface */
+  --accent: #3E5C86;              /* ink blue: interaction + selection only */
+  --accent-soft: rgba(62, 92, 134, 0.12);
+  --pos: #2E7552;
+  --pos-soft: #E6F0E9;
+  --warn: #8A5A0E;
+  --warn-soft: #F6EEDC;
+  --warn-bar: #C4902F;
+  --neg: #A3402D;
+  --neg-soft: #F8E9E4;
+  --neg-bar: #BE5640;
+  --bar-spent: #D9D3C9;
+  --bar-avail: #5B574F;
+  --seg-on: var(--surface);
+  --press: rgba(31, 30, 27, 0.04);          /* pressed row on paper */
+  --card-shadow: 0 1px 2px rgba(45, 35, 20, 0.04), 0 0 0 0.5px rgba(45, 35, 20, 0.045);
+  --pop-shadow: 0 16px 40px -12px rgba(40, 30, 15, 0.28), 0 2px 8px rgba(40, 30, 15, 0.08);
+
+  /* ---- graphite slab (hero, content layer, opaque; Overzicht + Budget + desktop sidebar) ---- */
+  --gr: #2A2926;
+  --gr-top: #36342F;
+  --gr-rim: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --gr-shadow: 0 18px 40px -18px rgba(30, 25, 15, 0.45);
+  --on-gr: #F5F2EC;
+  --on-gr-2: #C3BDB3;
+  --on-gr-3: #A7A197;
+  --gr-hair: rgba(255, 255, 255, 0.09);
+  --cream: #F5F2EC;
+  --on-cream: #1F1E1B;
+
+  /* ---- charts (off-slab defaults; .slab overrides them) ---- */
+  --chart-line: var(--accent);
+  --chart-area: var(--accent);
+  --chart-area-o: 0.14;
+  --chart-grid: var(--hair);
+  --chart-label: var(--ink-3);
+  --chart-dot-ring: var(--surface);
+
+  /* ---- glass (navigation layer only: tab bar, toolbar capsule, one temporary menu) ---- */
+  --glass-bg: rgba(250, 248, 244, 0.72);
+  --glass-bg-tinted: rgba(250, 248, 244, 0.88);
+  --glass-rim-top: rgba(255, 255, 255, 0.95);
+  --glass-rim: rgba(255, 255, 255, 0.55);
+  --glass-edge: rgba(40, 30, 20, 0.08);
+  --glass-shadow: 0 12px 30px -10px rgba(40, 30, 15, 0.28), 0 2px 6px rgba(40, 30, 15, 0.07);
+  --glass-press: rgba(40, 34, 26, 0.075);
+  --glass-ring: linear-gradient(165deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.2) 30%, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, 0.35) 100%);
+
+  /* ---- toast ---- */
+  --toast-bg: var(--ink);
+  --toast-ink: var(--surface);
+  --toast-action: #AFC4E6;
+  --toast-pos: #8FD3AE;
+  --toast-neg: #F2A493;
+
+  /* ---- type (DESIGN §3): rem, 1rem = 17px phone base (16px desktop); iOS Larger Text flows through ---- */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --t-large:    700 2rem/2.4118rem var(--font);              /* 34/41 large title */
+  --t-hero:     700 2.9412rem/3.1765rem var(--font-display); /* 50/54 slab number */
+  --t-title2:   700 1.2941rem/1.6471rem var(--font);         /* 22/28 section title */
+  --t-cardnum:  700 1.8824rem/2.2353rem var(--font-display); /* 32/38 card number */
+  --t-headline: 600 1rem/1.2941rem var(--font);              /* 17/22 */
+  --t-body:     400 1rem/1.2941rem var(--font);              /* 17/22 */
+  --t-callout:  400 0.9412rem/1.2353rem var(--font);         /* 16/21 */
+  --t-subhead:  400 0.8824rem/1.1765rem var(--font);         /* 15/20 */
+  --t-footnote: 400 0.7647rem/1.0588rem var(--font);         /* 13/18 */
+  --t-caption:  500 0.7059rem/0.9412rem var(--font);         /* 12/16 */
+  --t-tab:      600 0.5882rem/0.7059rem var(--font);         /* 10/12 */
+
+  /* ---- geometry (DESIGN §4) ---- */
+  --gutter: 16px;
+  --r-slab: 26px;
+  --r-card: 22px;
+  --r-card-1: 20px;
+  --r-tile: 10px;
+  --r-sheet: 47px;
+  --r-menu: 22px;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --tabbar-h: 62px;
+  --tabbar-side: 16px;
+  --tabbar-b: max(12px, calc(var(--safe-b) - 13px));   /* gap under the floating tab bar */
+  /* Space the floating tab bar takes at the bottom (content padding, toasts, sticky footers). */
+  --tabbar-space: calc(var(--tabbar-b) + var(--tabbar-h));
+  /* Header: the toolbar row (44px capsule + 2px above/below). Sticky things sit under --header-h. (audit L6) */
+  --topbar-h: 48px;
+  --header-h: calc(var(--safe-t) + var(--topbar-h));
+  --subbar-h: 0px;                /* a screen's own sticky sub-bar (e.g. Budget's month bar) sets this on its page */
+  --amt-col: 108px;               /* budget amount column (bars end at its left edge) */
+  /* Desktop (≥ 900px) geometry: floating inset sidebar + left-aligned content column (DESIGN §8 Desktop) */
+  --sidebar-w: 236px;
+  --sidebar-inset: 10px;
+  --desk-pad-x: 28px;
+  --content-max: 1220px;
+
+  /* ---- motion (DESIGN §9) ---- */
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: linear(0, 0.13 4%, 0.44 10%, 0.77 17%, 0.96 24%, 1.04 31%, 1.05 37%, 1.03 45%, 1.005 58%, 0.998 72%, 1);
+  --dur-sheet-in: 400ms;
+  --dur-sheet-out: 250ms;
+
+  /* ---- categorical series (calm fills, OKLCH L .60 C ≤ .075 of the validated palette; colour follows the entity) ---- */
+  --series-1: #6282AD; --series-2: #A7715D; --series-3: #558E73; --series-4: #9B7A4C;
+  --series-5: #A56D80; --series-6: #668C62; --series-7: #7A7AAC; --series-8: #A96F6A;
+  --series-other: var(--bar-spent);
+  --c-income: var(--pos);
+  --c-expense: var(--accent);
+
+  /* Sequential ramp for heatmaps (near zero → max) in the accent hue, with a readable ink per step. */
+  --seq-0: #e6ecf3; --seq-ink-0: #1F1E1B;
+  --seq-1: #d4dde8; --seq-ink-1: #1F1E1B;
+  --seq-2: #c3cedc; --seq-ink-2: #1F1E1B;
+  --seq-3: #b2bfd1; --seq-ink-3: #1F1E1B;
+  --seq-4: #a1b0c6; --seq-ink-4: #1F1E1B;
+  --seq-5: #90a2bb; --seq-ink-5: #1F1E1B;
+  --seq-6: #8094af; --seq-ink-6: #1F1E1B;
+  --seq-7: #7086a4; --seq-ink-7: #1F1E1B;
+  --seq-8: #607899; --seq-ink-8: #FFFFFF;
+  --seq-9: #516a8e; --seq-ink-9: #FFFFFF;
+  --seq-10: #425d83; --seq-ink-10: #FFFFFF;
+  --seq-11: #335078; --seq-ink-11: #FFFFFF;
+  --seq-12: #24436d; --seq-ink-12: #FFFFFF;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161514;
+    --surface: #201F1D;
+    --surface-2: #272623;
+    --sunken: #2E2C29;
+    --sunken-2: #34322E;
+    --scrim: rgba(0, 0, 0, 0.52);
+    --hair: rgba(255, 246, 232, 0.09);
+    --hair-strong: rgba(255, 246, 232, 0.15);
+    --ink: #EDEAE4;
+    --ink-2: #AAA59C;
+    --ink-3: #928D84;
+    --accent: #93AEDA;
+    --accent-soft: rgba(147, 174, 218, 0.16);
+    --pos: #7FC29E;
+    --pos-soft: rgba(127, 194, 158, 0.14);
+    --warn: #E2B068;
+    --warn-soft: rgba(226, 176, 104, 0.14);
+    --warn-bar: #D7A256;
+    --neg: #F0937F;
+    --neg-soft: rgba(240, 147, 127, 0.14);
+    --neg-bar: #E0806B;
+    --bar-spent: #4A4742;
+    --bar-avail: #BDB7AD;
+    --seg-on: #45423D;             /* --surface would sit darker than the --sunken track (KIT.md deviation) */
+    --press: rgba(237, 234, 228, 0.05);
+    --card-shadow: 0 0 0 0.5px rgba(255, 246, 232, 0.05);
+    --pop-shadow: inset 0 0 0 0.5px var(--hair-strong), 0 20px 50px -16px rgba(0, 0, 0, 0.7);
+
+    --gr: #2C2B28;
+    --gr-top: #383631;
+    --gr-rim: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 0 0.5px rgba(255, 246, 232, 0.10);
+    --gr-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.7);
+
+    --glass-bg: rgba(44, 42, 38, 0.68);
+    --glass-bg-tinted: rgba(44, 42, 38, 0.84);
+    --glass-rim-top: rgba(255, 255, 255, 0.22);
+    --glass-rim: rgba(255, 255, 255, 0.09);
+    --glass-edge: rgba(0, 0, 0, 0.45);
+    --glass-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
+    --glass-press: rgba(255, 248, 235, 0.11);
+    --glass-ring: linear-gradient(165deg, rgba(255, 248, 235, 0.30) 0%, rgba(255, 248, 235, 0.06) 30%, rgba(255, 248, 235, 0) 55%, rgba(255, 248, 235, 0.12) 100%);
+
+    --toast-bg: var(--surface-2);
+    --toast-ink: var(--ink);
+    --toast-action: var(--accent);
+    --toast-pos: var(--pos);
+    --toast-neg: var(--neg);
+
+    --series-1: #8BADDA; --series-2: #D59B87; --series-3: #7FBA9D; --series-4: #C7A475;
+    --series-5: #D297AB; --series-6: #90B78C; --series-7: #A4A5D9; --series-8: #D69993;
+
+    /* Sequential anchor flips in dark mode: near zero recedes into the surface, large values are brightest. */
+    --seq-0: #242e3d; --seq-ink-0: #F5F2EC;
+    --seq-1: #2e3a4c; --seq-ink-1: #F5F2EC;
+    --seq-2: #38465b; --seq-ink-2: #F5F2EC;
+    --seq-3: #42536b; --seq-ink-3: #F5F2EC;
+    --seq-4: #4c607b; --seq-ink-4: #F5F2EC;
+    --seq-5: #576d8c; --seq-ink-5: #F5F2EC;
+    --seq-6: #6884a8; --seq-ink-6: #161514;
+    --seq-7: #6d88ae; --seq-ink-7: #161514;
+    --seq-8: #7996bf; --seq-ink-8: #161514;
+    --seq-9: #84a4d1; --seq-ink-9: #161514;
+    --seq-10: #90b3e3; --seq-ink-10: #161514;
+    --seq-11: #9cc1f6; --seq-ink-11: #161514;
+    --seq-12: #afd0ff; --seq-ink-12: #161514;
+  }
+}
+
+/* Desktop: 16px root (desktop mockups), toolbar row is the page toolbar (title left, actions right). */
+@media (min-width: 900px) {
+  :root {
+    --topbar-h: 84px;
+    --header-h: var(--topbar-h);
+    --tabbar-space: 0px;
+  }
+}

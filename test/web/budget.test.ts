@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import type { BudgetCategoryRow, BudgetGroupRow, BudgetMonthResponse, Target, TargetProgress } from '../../shared/types.ts';
 import { addMonths } from '../../shared/dates.ts';
 import {
-  amountPreview, applyAssignedLocally, budgetHash, categoryNeed, centsToEdit, describeTarget, DESK_MEDIA_QUERY, DESK_MIN_WIDTH,
-  evalAmountExpression, evalAssignInput, findRow, flatRows, futureShortfall, groupNeed, groupOf, halfNeed, hiddenRows,
-  isBeforeStart, landingMonth, matchesView, moveIsAssign, moveKindLabel, neighbourMonth, nextNeedId, outcomeOfChanges,
-  parseBudgetQuery, progressParts, rtaBreakdownRows, rtaState, startMonthOptions, STRATEGIES, strategyAllowed, targetError,
-  targetMet, undoBody, viewCounts, visibleGroups,
+  amountPreview, applyAssignedLocally, autoNeedCents, autoNeedKind, budgetHash, budgetKeyAction, categoryNeed, centsToEdit, coverSources, describeTarget,
+  DESK_MEDIA_QUERY, DESK_MIN_WIDTH, evalAmountExpression, evalAssignInput, findRow, flatRows, futureShortfall, groupNeed, groupOf, groupSummary, halfNeed,
+  hiddenRows, isBeforeStart, isPaid, KEY_CONTROL_SELECTOR, KEY_OVERLAY_SELECTOR, keyFocus, type KeyFocus, landingMonth, matchesView, monthDayFraction,
+  monthSubtitle, monthTitle, moveIsAssign, moveKindLabel, nameLabel, nameList, needSplit, neighbourMonth, nextNeedId, outcomeOfChanges, parseBudgetQuery,
+  progressParts, rowMeta, rtaBreakdownRows, rtaState, rtaVerdict, segText, splitAmounts, shortDue, startMonthOptions, STRATEGIES, strategyAllowed,
+  targetError, targetMet, undoBody, viewCounts, visibleGroups,
 } from '../../web/src/components/budget/logic.ts';
 
 // ---------- fixtures ----------
@@ -169,51 +170,281 @@ test('targetMet follows the server rule', () => {
   assert.equal(targetMet({ progress: progress({ requiredCents: 0, pct: 0, expired: true }) }), false, 'expired, never funded');
 });
 
-test('progressParts: only categories with a target get a bar (like YNAB); a snoozed target spans the month', () => {
-  assert.equal(progressParts(row({ id: 1 })), null);
-  // Regression: a category without a target and money available showed a full green bar.
-  assert.equal(progressParts(row({ id: 1, assignedCents: 20000, state: 'funded' })), null, 'money but no target: no bar');
-  assert.equal(progressParts(row({ id: 1, assignedCents: 20000, activityCents: -16000, state: 'funded' })), null);
-  assert.equal(progressParts(row({ id: 2, assignedCents: 10000, activityCents: -15000, state: 'overspent' })), null, 'the red pill shows overspending');
-  const snoozed = progressParts(row({ id: 3, assignedCents: 20000, activityCents: -16000, state: 'funded', target: target(), progress: progress({ requiredCents: 10000, snoozed: true }) }));
+// The tests below replace "progressParts: only categories with a target get a bar (like YNAB)". That rule was the
+// old design on purpose; Grafiet & Papier (DESIGN.md §6) gives every row a bar of the money of the month
+// (light = spent, dark = available, brick = overrun, hatched amber = what a target still misses), except paid rows
+// and rows with nothing assigned, nothing spent and nothing missing. The pace tick only goes on rows with spending
+// and no target.
+/** Generated text with Intl's no-break spaces as plain spaces. */
+const txt = (segs: Parameters<typeof segText>[0]) => segText(segs).replace(/\u00a0/g, ' ');
+const close = (a: number | null | undefined, b: number, msg?: string) => assert.ok(a !== null && a !== undefined && Math.abs(a - b) < 1e-9, `${msg ?? ''} ${a} ≠ ${b}`);
+
+test('progressParts: every category gets a bar of the money of the month (budget.html rows)', () => {
+  // Boodschappen: 450 assigned, 312,35 spent → 69,4% light, 30,6% dark; pace tick at 60% of the month.
+  const bood = progressParts(row({ id: 1, assignedCents: 45000, activityCents: -31235 }), 0.6);
+  assert.ok(bood);
+  close(bood.spent, 31235 / 45000);
+  close(bood.avail, 13765 / 45000);
+  assert.equal(bood.over, 0);
+  assert.equal(bood.need, 0);
+  close(bood.pace, 0.6);
+  // Kleding: 60 assigned, nothing spent → a full dark bar, no tick (no spending).
+  assert.deepEqual(progressParts(row({ id: 2, assignedCents: 6000 }), 0.6), { spent: 0, avail: 1, over: 0, need: 0, pace: null });
+  // Carry counts as money of the month: Wegenbelasting 225 over + 45 assigned → full dark bar.
+  assert.deepEqual(progressParts(row({ id: 3, carryCents: 22500, assignedCents: 4500 })), { spent: 0, avail: 1, over: 0, need: 0, pace: null });
+});
+
+test('progressParts: overspent shows the overrun as a brick end segment, the tick at the pace of the budget', () => {
+  // Uit eten: 120 assigned, 146,20 spent → covered 82,1%, overrun 17,9%; tick at 60% × 120 / 146,20 = 49,2%.
+  const uit = progressParts(row({ id: 1, assignedCents: 12000, activityCents: -14620 }), 0.6);
+  assert.ok(uit);
+  close(uit.spent, 12000 / 14620);
+  close(uit.over, 2620 / 14620);
+  assert.equal(uit.avail, 0);
+  close(uit.pace, (0.6 * 12000) / 14620);
+  // Nothing assigned and spent anyway: all brick, no tick (no budget to pace against).
+  assert.deepEqual(progressParts(row({ id: 2, activityCents: -5000 }), 0.5), { spent: 0, avail: 0, over: 1, need: 0, pace: null });
+});
+
+test('progressParts: a target shortfall is a hatched need segment; no pace tick on target rows', () => {
+  // Gemeentelijke belastingen: 180 over + 30 assigned = 210 available, target still misses 38 → 84,7% / 15,3%.
+  const gem = progressParts(row({ id: 1, carryCents: 18000, assignedCents: 3000, target: target({ cadence: 'yearly', dueDate: '2027-01-31' }), progress: progress({ requiredCents: 6800, underfundedCents: 3800, pct: 0.85 }) }), 0.6);
+  assert.ok(gem);
+  close(gem.avail, 21000 / 24800);
+  close(gem.need, 3800 / 24800);
+  assert.equal(gem.pace, null, 'target rows have no pace tick');
+  // Nothing assigned yet but the target needs money: a fully hatched bar.
+  assert.deepEqual(progressParts(row({ id: 2, target: target(), progress: progress({ requiredCents: 5000, underfundedCents: 5000 }) })), { spent: 0, avail: 0, over: 0, need: 1, pace: null });
+  // Spending on a target row: no tick either.
+  const spent = progressParts(row({ id: 3, assignedCents: 10000, activityCents: -4000, target: target(), progress: progress({ requiredCents: 10000, pct: 1 }) }), 0.5);
+  assert.ok(spent);
+  assert.equal(spent.pace, null);
+  // A snoozed target does not count: the row behaves like one without a target (and gets the tick).
+  const snoozed = progressParts(row({ id: 4, assignedCents: 10000, activityCents: -4000, target: target(), progress: progress({ requiredCents: 10000, underfundedCents: 0, snoozed: true }) }), 0.5);
   assert.ok(snoozed);
-  assert.equal(snoozed.tone, 'pos');
-  assert.ok(Math.abs(snoozed.spent - 0.8) < 1e-9);
-  assert.ok(Math.abs(snoozed.left - 0.2) < 1e-9);
-  const over = progressParts(row({ id: 4, assignedCents: 10000, activityCents: -15000, state: 'overspent', target: target(), progress: progress({ requiredCents: 10000, snoozed: true }) }));
-  assert.ok(over);
-  assert.equal(over.tone, 'neg');
-  assert.ok(Math.abs(over.spent - 2 / 3) < 1e-9);
-  assert.ok(Math.abs(over.over - 1 / 3) < 1e-9);
-  assert.equal(progressParts(row({ id: 5, target: target(), progress: progress({ snoozed: true }) })), null, 'snoozed and empty: nothing to draw');
+  close(snoozed.pace, 0.5);
 });
 
-test('progressParts: monthly need spans the need (set aside adds the carry, like YNAB)', () => {
-  const half = progressParts(row({ id: 1, assignedCents: 5000, state: 'underfunded', target: target(), progress: progress({ requiredCents: 10000, underfundedCents: 5000, pct: 0.5 }) }));
-  assert.ok(half);
-  assert.equal(half.tone, 'warn');
-  assert.ok(Math.abs(half.left - 0.5) < 1e-9);
-  const withCarry = progressParts(row({ id: 1, carryCents: 5000, assignedCents: 0, state: 'underfunded', target: target(), progress: progress({ requiredCents: 10000, underfundedCents: 10000, pct: 0 }) }));
-  assert.ok(withCarry);
-  assert.ok(Math.abs(withCarry.left - 1 / 3) < 1e-9, 'carry is the first section of carry + need');
-  const refill = progressParts(row({ id: 1, carryCents: 5000, assignedCents: 0, state: 'underfunded', target: target({ behavior: 'refill' }), progress: progress({ requiredCents: 10000, underfundedCents: 5000, pct: 0.5 }) }));
-  assert.ok(refill);
-  assert.ok(Math.abs(refill.left - 0.5) < 1e-9);
-  const empty = progressParts(row({ id: 1, state: 'underfunded', target: target(), progress: progress({ requiredCents: 10000, underfundedCents: 10000 }) }));
-  assert.deepEqual(empty, { spent: 0, left: 0, over: 0, tone: 'warn' });
+test('progressParts: no bar for paid rows and for empty rows', () => {
+  assert.equal(progressParts(row({ id: 1 })), null, 'nothing at all');
+  assert.equal(progressParts(row({ id: 2, assignedCents: 115000, activityCents: -115000 }), 0.6), null, 'Huur: paid');
+  assert.equal(progressParts(row({ id: 3, carryCents: 18900 })), null, 'Museumkaart: only carry, nothing assigned or spent');
+  assert.equal(progressParts(row({ id: 4, carryCents: 18900, target: target({ type: 'balance', cadence: null, behavior: null, amountCents: 18900 }), progress: progress({ pct: 1 }) })), null);
 });
 
-test('progressParts: yearly and balance targets show the funded share; snoozed falls back to the month', () => {
-  const yearly = progressParts(row({ id: 1, assignedCents: 5000, activityCents: -2000, target: target({ cadence: 'yearly', dueDate: '2027-06-30' }), progress: progress({ requiredCents: 5000, pct: 0.25 }) }));
-  assert.deepEqual(yearly, { spent: 0, left: 0.25, over: 0, tone: 'pos' });
-  const balance = progressParts(row({ id: 1, carryCents: 30000, target: target({ type: 'balance', cadence: null, behavior: null, amountCents: 100000 }), progress: progress({ pct: 0.3 }) }));
-  assert.deepEqual(balance, { spent: 0, left: 0.3, over: 0, tone: 'pos' });
-  const overspent = progressParts(row({ id: 1, assignedCents: 1000, activityCents: -4000, state: 'overspent', target: target({ cadence: 'yearly', dueDate: '2027-06-30' }), progress: progress({ pct: 0.1 }) }));
-  assert.ok(overspent);
-  assert.equal(overspent.tone, 'neg');
-  assert.ok(Math.abs(overspent.over - 0.75) < 1e-9);
-  const snoozed = progressParts(row({ id: 1, assignedCents: 1000, target: target(), progress: progress({ requiredCents: 10000, snoozed: true }) }));
-  assert.deepEqual(snoozed, { spent: 0, left: 1, over: 0, tone: 'pos' });
+test('monthDayFraction, shortDue, isPaid', () => {
+  assert.equal(monthDayFraction('2026-11', '2026-11-18'), 18 / 30);
+  assert.equal(monthDayFraction('2026-12', '2026-11-18'), null, 'not the current month');
+  assert.equal(shortDue('2027-01-31', '2026-11'), '31 jan');
+  assert.equal(shortDue('2027-12-15', '2026-11'), '15 dec 2027');
+  assert.equal(isPaid(row({ id: 1, assignedCents: 2800, activityCents: -2800 })), true);
+  assert.equal(isPaid(row({ id: 1, assignedCents: 2800 })), false);
+  assert.equal(isPaid(row({ id: 1, assignedCents: 2800, activityCents: -2800, target: target(), progress: progress({ requiredCents: 5000, underfundedCents: 2200 }) })), false, 'still missing money');
+});
+
+test('rowMeta: data-generated meta lines (DESIGN.md §6 copy)', () => {
+  const ctx = { month: '2026-11', editable: true };
+  const meta = (r: BudgetCategoryRow, c = ctx) => {
+    const x = rowMeta(r, c);
+    return x ? `${x.tone ?? '-'}|${x.icon ?? '-'}|${txt(x.segs)}${x.cover ? ' · Dekken' : ''}` : null;
+  };
+  assert.equal(meta(row({ id: 1, assignedCents: 45000, activityCents: -31235 })), '-|-|€ 312,35 van € 450,00 uitgegeven');
+  assert.equal(meta(row({ id: 2, assignedCents: 115000, activityCents: -115000 })), 'ok|check|betaald');
+  assert.equal(meta(row({ id: 3, assignedCents: 12000, activityCents: -14620 })), 'neg|-|€ 26,20 te veel uitgegeven · Dekken');
+  assert.equal(meta(row({ id: 3, assignedCents: 12000, activityCents: -14620 }), { month: '2026-11', editable: false }), 'neg|-|€ 26,20 te veel uitgegeven', 'no Dekken in a read-only month');
+  assert.equal(meta(row({ id: 4, carryCents: 104000, assignedCents: 20000 })), '-|-|+€ 200,00 toegewezen in november');
+  assert.equal(meta(row({ id: 5, assignedCents: 6000 })), '-|-|€ 0,00 van € 60,00 uitgegeven');
+  assert.equal(meta(row({ id: 6, carryCents: 18000, assignedCents: 3000, target: target({ cadence: 'yearly', dueDate: '2027-01-31' }), progress: progress({ requiredCents: 6800, underfundedCents: 3800, dueDate: '2027-01-31' }) })), 'warn|-|Nog € 38,00 nodig vóór 31 jan');
+  assert.equal(meta(row({ id: 7, assignedCents: 1000, target: target(), progress: progress({ requiredCents: 3000, underfundedCents: 2000 }) })), 'warn|-|Nog € 20,00 nodig deze maand');
+  assert.equal(meta(row({ id: 8, carryCents: 22500, assignedCents: 4500, target: target({ amountCents: 4500 }), progress: progress({ label: '€ 45 per maand', requiredCents: 4500, pct: 1 }) })), '-|-|€ 45 per maand · op schema');
+  assert.equal(meta(row({ id: 9, carryCents: 18900, target: target({ type: 'balance', cadence: null, behavior: null, amountCents: 18900 }), progress: progress({ pct: 1 }) })), 'ok|check|Doel bereikt');
+  assert.equal(meta(row({ id: 10, assignedCents: 2400, target: target({ amountCents: 2400, day: 24 }), progress: progress({ requiredCents: 2400, pct: 1, dueDate: '2026-11-24' }) })), '-|-|Klaar voor de afschrijving op 24 nov');
+  assert.equal(meta(row({ id: 11 })), null, 'empty row: no meta line');
+  assert.equal(meta(row({ id: 12, carryCents: 5000 })), '-|-|€ 50,00 over van oktober');
+  assert.equal(meta(row({ id: 13, activityCents: 1500 })), '-|-|+€ 15,00 ontvangen');
+});
+
+test('rtaVerdict: three states and a sentence that names who still needs money', () => {
+  const kerst = row({ id: 1, name: '🎄 Kerst', carryCents: 15000, target: target(), progress: progress({ requiredCents: 5000, underfundedCents: 5000 }) });
+  const gem = row({ id: 2, name: 'Gemeentelijke belastingen', carryCents: 21000, target: target(), progress: progress({ requiredCents: 3800, underfundedCents: 3800 }) });
+  const ok = row({ id: 3, name: 'Huur', assignedCents: 1000 });
+  const g = [group(1, [gem, ok, kerst])];
+  const v = rtaVerdict({ readyToAssignCents: 31240, underfundedTotalCents: 8800, groups: g });
+  assert.equal(v.state, 'positive');
+  assert.equal(v.label, 'Klaar om toe te wijzen');
+  // Names as the rows show them next to their tile: the stored name minus its leading emoji, otherwise untouched
+  // (budget.html: "Kerst en Gemeentelijke belastingen missen nog …"); most needed first.
+  assert.equal(txt(v.segs), 'Kerst en Gemeentelijke belastingen missen nog € 88,00. Daarna blijft er € 224,40 vrij.');
+  assert.equal(txt(rtaVerdict({ readyToAssignCents: 5000, underfundedTotalCents: 8800, groups: g }).segs), 'Kerst en Gemeentelijke belastingen missen nog € 88,00. Dat is € 38,00 meer dan er klaarstaat.');
+  assert.equal(nameLabel('🎄 Kerst'), 'Kerst');
+  assert.equal(nameLabel('Maandelijks Vast'), 'Maandelijks Vast');
+  assert.equal(txt(rtaVerdict({ readyToAssignCents: 5000, underfundedTotalCents: 0, groups: [group(1, [ok])] }).segs), 'Elke categorie heeft wat ze nodig heeft. Geef dit geld een taak.');
+  const zero = rtaVerdict({ readyToAssignCents: 0, underfundedTotalCents: 0, groups: [group(1, [ok])] });
+  assert.deepEqual([zero.state, zero.label, txt(zero.segs)], ['zero', 'Alles toegewezen', 'Elke euro heeft een taak.']);
+  const neg = rtaVerdict({ readyToAssignCents: -2500, underfundedTotalCents: 0, groups: g });
+  assert.deepEqual([neg.state, neg.label], ['negative', 'Te veel toegewezen']);
+  assert.match(txt(neg.segs), /^Je hebt € 25,00 meer toegewezen/);
+  assert.equal(nameList(['A', 'B', 'C', 'D']), 'A, B en 2 andere categorieën');
+  assert.equal(nameList(['A', 'B', 'C']), 'A, B en 1 andere categorie');
+  assert.equal(autoNeedCents({ readyToAssignCents: 31240, underfundedTotalCents: 8800 }), 8800);
+  assert.equal(autoNeedCents({ readyToAssignCents: 5000, underfundedTotalCents: 8800 }), 5000, 'no more than is there');
+  assert.equal(autoNeedCents({ readyToAssignCents: -100, underfundedTotalCents: 8800 }), 0);
+});
+
+test('rtaVerdict: "missen nog" names target shortfalls only; overspending is called overspending', () => {
+  // The data of budget.html: Kerst (€ 50) and Gemeentelijke belastingen (€ 38) miss money for their target, Uit eten
+  // is € 26,20 overspent. The segments say "Nog nodig 2" and "Overbesteed 1"; the verdict must count the same way.
+  const kerst = row({ id: 1, name: '🎄 Kerst', carryCents: 15000, target: target(), progress: progress({ requiredCents: 5000, underfundedCents: 5000 }) });
+  const gem = row({ id: 2, name: 'Gemeentelijke belastingen', carryCents: 21000, target: target(), progress: progress({ requiredCents: 3800, underfundedCents: 3800 }) });
+  const uit = row({ id: 3, name: '🍽️ Uit eten', assignedCents: 6000, activityCents: -8620 });
+  const boo = row({ id: 4, name: 'Boodschappen', assignedCents: 40000, activityCents: -45000 });
+  const ok = row({ id: 5, name: 'Huur', assignedCents: 1000 });
+  const verdict = (rta: number, rows: BudgetCategoryRow[]) => {
+    const groups = [group(1, rows)];
+    const total = rows.reduce((s, r) => s + categoryNeed(r), 0);
+    return txt(rtaVerdict({ readyToAssignCents: rta, underfundedTotalCents: total, groups }).segs);
+  };
+
+  // Shortfall and overspending together: both are said, each in its own words, and what stays free is what is left
+  // after the "Nog nodig" capsule assigned everything it fills (€ 88,00 + € 26,20).
+  const mixed = [gem, uit, ok, kerst];
+  assert.equal(verdict(31240, mixed), 'Kerst en Gemeentelijke belastingen missen nog € 88,00, en er is € 26,20 overbesteed. Daarna blijft er € 198,20 vrij.');
+  assert.equal(autoNeedCents({ readyToAssignCents: 31240, underfundedTotalCents: 11420 }), 11420);
+  const split = needSplit([group(1, mixed)]);
+  assert.deepEqual(split.shortRows.map((r) => r.id), [1, 2], 'most needed first');
+  assert.deepEqual(split.overRows.map((r) => r.id), [3]);
+  assert.deepEqual([split.shortCents, split.overCents, split.overTargetCents, split.totalCents], [8800, 2620, 0, 11420]);
+  // The named categories are the ones the Nog nodig segment counts.
+  const counts = viewCounts([group(1, mixed)]);
+  assert.deepEqual([counts.underfunded, counts.overspent], [split.shortRows.length, split.overRows.length]);
+  assert.equal(autoNeedKind(split), 'need');
+  assert.equal(verdict(5000, mixed), 'Kerst en Gemeentelijke belastingen missen nog € 88,00, en er is € 26,20 overbesteed. Dat is € 64,20 meer dan er klaarstaat.');
+  assert.equal(verdict(0, mixed), 'Kerst en Gemeentelijke belastingen missen nog € 88,00, en er is € 26,20 overbesteed. Verplaats geld uit een categorie met ruimte.');
+
+  // Only overspending (a budget that just started, nothing assigned): no "missen nog", and not "Elke categorie heeft
+  // wat ze nodig heeft" either. The banner under the slab names who is overspent; the verdict gives the amount and
+  // what is left once it is covered.
+  assert.equal(verdict(31240, [uit, ok]), 'Er is € 26,20 overbesteed. Na het dekken blijft er € 286,20 vrij.');
+  assert.equal(verdict(31240, [uit, boo, ok]), 'Er is € 76,20 overbesteed. Na het dekken blijft er € 236,20 vrij.');
+  assert.equal(verdict(2000, [uit, ok]), 'Er is € 26,20 overbesteed. Dat is € 6,20 meer dan er klaarstaat.');
+  assert.equal(verdict(0, [uit, boo, ok]), 'Er is € 76,20 overbesteed. Dek het uit een categorie met ruimte.');
+  const over = needSplit([group(1, [uit, boo, ok])]);
+  assert.deepEqual(over.overRows.map((r) => r.id), [4, 3], 'most overspent first');
+  assert.equal(autoNeedKind(over), 'cover', 'the capsule is then called Dekken');
+  assert.doesNotMatch(verdict(31240, [uit, boo, ok]), /missen nog|mist nog|nodig heeft/);
+  assert.equal(autoNeedKind(needSplit([group(1, [ok])])), 'need', 'nothing to fill: the capsule is not shown, the kind does not matter');
+
+  // An overspent category whose target also misses money needs both (docs/BUDGET.md §6); the amounts still add up
+  // to what the capsule assigns, and it keeps the name "Nog nodig" because a target is filled too.
+  const both = row({ id: 6, name: 'Kleding', activityCents: -4000, target: target(), progress: progress({ requiredCents: 9000, underfundedCents: 9000 }) });
+  assert.equal(categoryNeed(both), 13000);
+  assert.equal(verdict(50000, [both, ok]), 'Wat overbesteed is heeft € 130,00 nodig. Daarna blijft er € 370,00 vrij.');
+  assert.equal(verdict(50000, [both, uit, kerst]), 'Kerst mist nog € 50,00, en wat overbesteed is heeft € 156,20 nodig. Daarna blijft er € 293,80 vrij.');
+  const edge = needSplit([group(1, [both, uit, kerst])]);
+  assert.deepEqual([edge.shortCents, edge.overCents, edge.overTargetCents, edge.totalCents], [5000, 6620, 9000, 20620]);
+  assert.equal(autoNeedKind(edge), 'need');
+  assert.equal(autoNeedKind(needSplit([group(1, [both])])), 'need');
+  // Hidden categories are in neither part (auto-assign skips them).
+  assert.equal(needSplit([group(1, [row({ id: 7, hidden: true, activityCents: -500 })])]).totalCents, 0);
+});
+
+test('desktop shortcuts step aside for open menus and sheets, handled keys and Enter on a focused control', () => {
+  const ctx = (o: Partial<{ overlay: boolean; focus: KeyFocus; selected: boolean; editable: boolean; rows: number }> = {}) =>
+    ({ overlay: false, focus: 'free' as KeyFocus, selected: true, editable: true, rows: 5, ...o });
+  // Nothing in the way: the documented shortcuts.
+  assert.equal(budgetKeyAction({ key: 'ArrowDown' }, ctx()), 'next');
+  assert.equal(budgetKeyAction({ key: 'ArrowUp' }, ctx({ selected: false })), 'prev');
+  assert.equal(budgetKeyAction({ key: 'Enter' }, ctx()), 'edit');
+  assert.equal(budgetKeyAction({ key: 'Escape' }, ctx()), 'close');
+  assert.equal(budgetKeyAction({ key: 'z', metaKey: true }, ctx()), 'undo');
+  assert.equal(budgetKeyAction({ key: 'Z', metaKey: true, shiftKey: true }, ctx()), 'redo');
+  assert.equal(budgetKeyAction({ key: 'y', ctrlKey: true }, ctx()), 'redo');
+  assert.equal(budgetKeyAction({ key: 'a' }, ctx()), null);
+  assert.equal(budgetKeyAction({ key: 'ArrowDown' }, ctx({ rows: 0 })), null);
+  assert.equal(budgetKeyAction({ key: 'ArrowDown', altKey: true }, ctx()), null);
+  assert.equal(budgetKeyAction({ key: 'Enter' }, ctx({ selected: false })), null);
+  assert.equal(budgetKeyAction({ key: 'Enter' }, ctx({ editable: false })), null);
+  assert.equal(budgetKeyAction({ key: 'Escape' }, ctx({ selected: false })), null);
+  assert.equal(budgetKeyAction({ key: 'z', metaKey: true }, ctx({ editable: false })), null);
+
+  // The toolbar menu is a portalled div[role=menu], not a <dialog>: while it is open every key is its own
+  // (↑/↓ move through its items, Enter picks one, Esc closes it), also when the focus is not inside it.
+  for (const key of ['ArrowDown', 'ArrowUp', 'Enter', 'Escape']) {
+    assert.equal(budgetKeyAction({ key }, ctx({ overlay: true })), null, `${key} with a menu or sheet open`);
+    assert.equal(budgetKeyAction({ key }, ctx({ overlay: true, focus: 'control' })), null);
+    assert.equal(budgetKeyAction({ key, defaultPrevented: true }, ctx()), null, `${key} already handled elsewhere`);
+  }
+  assert.equal(budgetKeyAction({ key: 'z', metaKey: true }, ctx({ overlay: true })), null);
+  assert.match(KEY_OVERLAY_SELECTOR, /dialog\[open\]/);
+  assert.match(KEY_OVERLAY_SELECTOR, /\.glass-menu/);
+  assert.match(KEY_OVERLAY_SELECTOR, /\[role="menu"\]/);
+
+  // Enter on a focused button or link activates that control (it used to be cancelled and start inline editing);
+  // on the name button of the selected row it still edits. Arrows and Esc keep working from a focused control.
+  assert.equal(budgetKeyAction({ key: 'Enter' }, ctx({ focus: 'control' })), null);
+  assert.equal(budgetKeyAction({ key: 'Enter' }, ctx({ focus: 'row' })), 'edit');
+  assert.equal(budgetKeyAction({ key: 'ArrowDown' }, ctx({ focus: 'control' })), 'next');
+  assert.equal(budgetKeyAction({ key: 'Escape' }, ctx({ focus: 'control' })), 'close');
+  for (const key of ['ArrowDown', 'Enter', 'Escape']) assert.equal(budgetKeyAction({ key }, ctx({ focus: 'typing' })), null);
+  assert.equal(budgetKeyAction({ key: 'z', metaKey: true }, ctx({ focus: 'typing' })), null, 'the field keeps its own undo');
+
+  // keyFocus reads the event target (a structural stand-in for an Element here).
+  const el = (tagName: string, matches: string[] = [], isContentEditable = false) =>
+    ({ tagName, isContentEditable, closest: (sel: string) => (matches.includes(sel) ? {} : null) });
+  assert.equal(keyFocus(null, 4), 'free');
+  assert.equal(keyFocus(el('BODY'), 4), 'free');
+  assert.equal(keyFocus(el('DIV'), null), 'free');
+  assert.equal(keyFocus(el('INPUT'), 4), 'typing');
+  assert.equal(keyFocus(el('TEXTAREA'), 4), 'typing');
+  assert.equal(keyFocus(el('select'), 4), 'typing');
+  assert.equal(keyFocus(el('DIV', [], true), 4), 'typing');
+  assert.equal(keyFocus(el('BUTTON', [KEY_CONTROL_SELECTOR]), 4), 'control', 'a menu item, an inspector button, a pill');
+  assert.equal(keyFocus(el('SPAN', [KEY_CONTROL_SELECTOR]), null), 'control', 'something inside a button');
+  assert.equal(keyFocus(el('BUTTON', [KEY_CONTROL_SELECTOR, '#bt-4 .trw-name']), 4), 'row', 'the name of the selected row');
+  assert.equal(keyFocus(el('BUTTON', [KEY_CONTROL_SELECTOR, '#bt-7 .trw-name']), 4), 'control', 'the name of another row selects that row');
+  assert.equal(keyFocus(el('BUTTON', [KEY_CONTROL_SELECTOR, '#bt-4 .trw-name']), null), 'control');
+  assert.equal(keyFocus({ tagName: 'DIV' }, 4), 'free', 'no closest(): not an element');
+  for (const sel of ['button', 'a[href]', '[role="menuitem"]', '[role="menuitemradio"]', '[role="option"]', '[role="radio"]']) {
+    assert.ok(KEY_CONTROL_SELECTOR.split(', ').includes(sel), sel);
+  }
+});
+
+test('splitAmounts: every euro amount in server text becomes its own piece (privacy blur)', () => {
+  const nb = '\u00a0';
+  const pieces = splitAmounts(`Gemiddeld €${nb}818,57 per maand, tot +€ 1.200,00 of €${nb}-25`);
+  assert.deepEqual(pieces.filter((p) => p.amt).map((p) => p.text), [`€${nb}818,57`, '+€ 1.200,00', `€${nb}-25`]);
+  assert.equal(pieces.map((p) => p.text).join(''), `Gemiddeld €${nb}818,57 per maand, tot +€ 1.200,00 of €${nb}-25`, 'nothing lost');
+  assert.deepEqual(splitAmounts('€ 45 per maand'), [{ text: '€ 45', amt: true }, { text: ' per maand', amt: false }]);
+  assert.deepEqual(splitAmounts('Doel bereikt'), [{ text: 'Doel bereikt', amt: false }]);
+  assert.deepEqual(splitAmounts(''), []);
+  // The texts that reach the screen as plain strings: the server's hint lines (assign mode), the RTA breakdown sub
+  // line and the toasts. Every amount in them must come out as an "amt" piece, and no € may stay in a plain piece.
+  const amounts = (text: string) => {
+    const parts = splitAmounts(text);
+    assert.ok(parts.filter((x) => !x.amt).every((x) => !/[€\d]/.test(x.text)), `amount left in plain text: ${text}`);
+    return parts.filter((x) => x.amt).map((x) => x.text.replace(/\u00a0/g, ' '));
+  };
+  assert.deepEqual(amounts('Toegewezen € 200 · besteed € 160,50'), ['€ 200', '€ 160,50']);
+  assert.deepEqual(amounts('Toegewezen € 1.200 · ontvangen € 15'), ['€ 1.200', '€ 15']);
+  assert.deepEqual(amounts('Nog € 1.250,00 tot doel'), ['€ 1.250,00']);
+  assert.deepEqual(amounts('€ 40 te veel uitgegeven'), ['€ 40']);
+  assert.deepEqual(amounts(`waarvan startsaldo €${nb}6.937,34`), ['€ 6.937,34']);
+  assert.deepEqual(amounts(`waarvan startsaldo €${nb}-12,00`), ['€ -12,00']);
+  assert.deepEqual(amounts(`€${nb}25,00 toegewezen aan Boodschappen`), ['€ 25,00']);
+  assert.deepEqual(amounts(`€${nb}26,20 van Boodschappen naar Uit eten`), ['€ 26,20']);
+  assert.deepEqual(amounts(`Het bedrag is gewijzigd van €${nb}74,80 naar €${nb}80,00`), ['€ 74,80', '€ 80,00']);
+});
+
+test('monthSubtitle, monthTitle, groupSummary, coverSources', () => {
+  assert.equal(monthSubtitle({ month: '2026-11', currentMonth: '2026-11', ageOfMoneyDays: 57 }, '2026-11-18'), 'Nog 12 dagen · Leeftijd van je geld 57 dagen');
+  assert.equal(monthSubtitle({ month: '2026-11', currentMonth: '2026-11', ageOfMoneyDays: null }, '2026-11-30'), 'Laatste dag');
+  assert.equal(monthSubtitle({ month: '2026-10', currentMonth: '2026-11', ageOfMoneyDays: null }, '2026-11-18'), 'Afgesloten maand');
+  assert.equal(monthTitle('2026-11'), 'November');
+  const paid = row({ id: 1, assignedCents: 100, activityCents: -100 });
+  assert.equal(groupSummary([paid, row({ id: 2, assignedCents: 50 })]), '1 van 2 betaald');
+  assert.equal(groupSummary([paid, row({ id: 3, assignedCents: 50, activityCents: -80 })]), '1 overbesteed');
+  const g = [group(1, [row({ id: 1, assignedCents: 13765 }), row({ id: 2, assignedCents: 6000 }), row({ id: 3, assignedCents: 12000, activityCents: -14620 }), row({ id: 4, hidden: true, assignedCents: 99999 })])];
+  assert.deepEqual(coverSources(g, 3, 2620).map((s) => [s.row.id, s.afterCents]), [[1, 11145], [2, 3380]], 'most room first, hidden and the anchor left out');
 });
 
 // ---------- views ----------
@@ -230,11 +461,15 @@ function sample(): BudgetMonthResponse {
 
 test('matchesView / viewCounts count visible categories only', () => {
   const m = sample();
-  assert.deepEqual(viewCounts(m.groups), { all: 5, underfunded: 2, overspent: 1, available: 2, overfunded: 1, snoozed: 1 });
+  // Grafiet & Papier: the segmented control shows "Nog nodig n" and "Overbesteed n" side by side (budget.html),
+  // so the Nog nodig view counts target shortfalls only; an overspent category is counted once, under Overbesteed.
+  // (Before the redesign overspending also counted as "Nog nodig": underfunded was 2 here.)
+  assert.deepEqual(viewCounts(m.groups), { all: 5, underfunded: 1, overspent: 1, available: 2, overfunded: 1, snoozed: 1 });
   const bood = findRow(m, 2);
   assert.ok(bood);
   assert.equal(matchesView(bood, 'overspent'), true);
-  assert.equal(matchesView(bood, 'underfunded'), true, 'overspending counts as need');
+  assert.equal(matchesView(bood, 'underfunded'), false, 'overspending has its own segment');
+  assert.equal(categoryNeed(bood), 6000, 'it still needs money (auto-assign "Nog nodig" covers it)');
   assert.equal(matchesView(bood, 'available'), false);
 });
 

@@ -1,0 +1,116 @@
+/* ---------- Overzicht (DESIGN.md §8; mockups overzicht.html + desktop-overzicht.html) ----------
+   Class names are prefixed (dash-*) where a short name is used by another view (settings.css has its own .nw). */
+
+/* Vermogen slab */
+.dash-nw .hero-num { margin-top: 6px; }
+.dash-nw .slab-verdict { margin-top: 4px; max-width: 34em; }
+.dash-nw-chart { margin-top: 16px; }
+.dash-nw .slab-foot { overflow-wrap: anywhere; }
+.dash-status { margin-top: 12px; }
+.range-menu { min-width: 190px; }
+
+/* single-row cards (attention, budget) */
+.status-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.status-line > span { display: inline-flex; align-items: center; gap: 3px; font-weight: 500; }
+.status-line > span.quiet { font-weight: 400; }
+.status-line svg { width: 13px; height: 13px; stroke-width: 2.2; margin: 0; vertical-align: 0; }
+.status-line .sep { color: var(--ink-3); font-weight: 400; }
+/* A long amount first wraps the title over two lines (the amount stays on the first line, like a budget row);
+   only at large text sizes does the amount move under the title, still right-aligned with the other amounts. */
+.dash-budget .row-line { align-items: baseline; flex-wrap: wrap; }
+.dash-budget .row-line > .row-title { flex: 1 1 6.5em; }
+.dash-budget .row-line > .row-amt { flex: none; margin-left: auto; white-space: nowrap; }
+.dash-row-skel { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 62px; }
+
+/* attention sheet */
+.attn-list { display: flex; flex-direction: column; gap: 10px; }
+.attn-item { padding: 14px 14px 12px; }
+.attn-item-head { display: flex; gap: 12px; align-items: flex-start; }
+.attn-item-text { min-width: 0; }
+.attn-item-title { font: var(--t-headline); color: var(--ink); overflow-wrap: anywhere; }
+.attn-item-msg { font: var(--t-footnote); color: var(--ink-2); margin: 2px 0 0; }
+.attn-item-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0 48px; }
+.attn-caption { margin-top: 12px; }
+
+/* the month: Uitgegeven, verdict, pace chart, Inkomsten / Over deze maand */
+.card.month { padding: 16px 16px 0; }
+.month-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; color: inherit; text-decoration: none; }
+.month-label { font: 500 0.8824rem/1.1765rem var(--font); color: var(--ink-2); }
+.month-date { font: var(--t-footnote); color: var(--ink-3); }
+.month-verdict { font: var(--t-callout); color: var(--ink-2); margin: 4px 0 0; }
+.month .pace { margin-top: 16px; }
+.month .chart-legend { margin-top: 10px; }
+.month .chart-legend > span { display: inline-flex; align-items: center; }
+.month-stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); margin-top: 14px; border-top: 0.5px solid var(--hair); }
+.month-stat { display: flex; flex-direction: column; min-width: 0; padding: 12px 0 14px; color: inherit; text-decoration: none; }
+.month-stat + .month-stat { padding-left: 16px; border-left: 0.5px solid var(--hair); }
+.month-stats .stat-label { font: var(--t-footnote); color: var(--ink-2); }
+.month-stats .stat-num { font: 600 1.2941rem/1.6471rem var(--font-display); letter-spacing: -0.01em; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.month-stats .stat-num.pos { color: var(--pos); }
+.month-stats .stat-num.amt-zero { color: var(--ink-3); }
+.month-stats .stat-sub { font: var(--t-footnote); color: var(--ink-3); overflow-wrap: anywhere; white-space: normal; overflow: visible; }
+a.month-top:focus-visible, a.month-stat:focus-visible { outline-offset: 2px; border-radius: 8px; }
+
+/* delta (arrow + amount) in verdicts */
+.delta { display: inline-flex; align-items: center; gap: 1px; font-weight: 600; white-space: nowrap; color: var(--ink); }
+.delta.pos { color: var(--pos); }
+.delta svg { width: 16px; height: 16px; stroke-width: 2.2; }
+/* The amount, not the arrow (first item, baseline = its bottom edge), gives the inline-flex box its baseline, so the
+   amount sits on the same line as the words after it. Same rule for .nw-chg (settings.css) and .rp-delta (reports.css). */
+.delta > .amt { align-self: baseline; }
+
+/* Binnenkort */
+.soon .row-note { white-space: nowrap; }
+.soon-ready { display: inline-flex; align-items: center; gap: 2px; }
+.soon .row-note svg { width: 13px; height: 13px; stroke-width: 2.4; color: var(--pos); }
+.soon .pill { margin-right: -3px; }
+.soon .row-trail { align-self: center; }
+
+/* Rekeningen: account names wrap (only payee titles truncate, DESIGN §6) */
+.dash-accounts .row-title { overflow-wrap: anywhere; }
+
+/* Recent: one card per day; the first day header sits under the section title */
+.section-head + .dash-day .day-head { margin-top: 0; }
+.more-link { display: flex; justify-content: center; margin-top: 6px; }
+
+/* ---------- line charts (AreaChart, PaceChart) ----------
+   Marks (.grid .line .line-cmp .now .dot .dot-cmp .y-tick .x-tick, stop colours) come from charts.css under
+   .chart; these are the parts that only the line charts have. Colours follow --chart-* (the slab overrides them). */
+.lc-box { position: relative; min-width: 0; }
+svg.lc {
+  display: block; overflow: visible; touch-action: pan-y; border-radius: 4px;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+svg.lc:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.slab svg.lc:focus-visible { outline-color: var(--on-gr-2); }
+.lc .line-pace { stroke-width: 2; }
+.slab .lc .now { stroke: rgba(255, 255, 255, 0.45); }
+.slab .lc .x-tick.strong { fill: var(--on-gr-2); }
+.lc-empty { border-radius: 12px; font: var(--t-footnote); }
+.slab .lc-empty { color: var(--on-gr-3); border-color: var(--gr-hair); }
+@media (prefers-reduced-motion: no-preference) {
+  svg.lc .line { animation: lc-draw 600ms var(--ease-sheet) both; stroke-dasharray: 3000; }
+  svg.lc .line-cmp { animation: fade-in 500ms ease both; }
+}
+@keyframes lc-draw { from { stroke-dashoffset: 3000; } to { stroke-dashoffset: 0; } }
+
+/* ---------- desktop ---------- */
+.dash-cols { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 24px; align-items: start; margin-top: 2px; }
+.dash-col { min-width: 0; }
+.dash-col > .dash-status:first-child { margin-top: 0; }
+@media (min-width: 900px) {
+  .dash:not(.dash-wide) { max-width: 760px; }
+  .dash-nw { padding: 20px 24px 18px; }
+  .dash-nw .slab-head { min-height: 30px; }
+  .dash-nw .hero-num { font-size: 3.25rem; line-height: 3.625rem; margin-top: 4px; }
+  .dash-nw .slab-verdict { font-size: 0.9375rem; line-height: 1.3125rem; margin-top: 2px; max-width: 520px; text-wrap: balance; }
+  .dash-nw-chart { margin-top: 20px; }
+  .dash-nw .slab-foot { margin-top: 14px; }
+  .card.month { padding: 18px 20px 0; }
+  .month-label { font: 500 0.9375rem/1.25rem var(--font); }
+  .month .pace { margin-top: 18px; }
+  .month-stats { margin-top: 16px; }
+  .month-stat { padding: 12px 0 16px; }
+  .month-stat + .month-stat { padding-left: 18px; }
+  .more-link { margin-top: 4px; }
+}

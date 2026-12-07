@@ -4,11 +4,18 @@
 // is 0 on every point of the requested range. That keeps history correct (a closed account still held money
 // before it was closed) while a closed, empty account does not clutter the legend; dropping an all-zero
 // series never changes a total.
+//
+// Before an account's first data point its value is not known, and it must not show up as growth on the day the
+// tracking starts. A cash account with a snapshot already walks back from it (balances.ts), so before its first
+// transaction it stays at its opening balance. An investment account has snapshots only, and balances.ts gives 0
+// before the first one; here that first value is carried backwards instead. Without this, a portfolio whose
+// first snapshot is 1 January counts in full as that year's growth. To mark a real start (a portfolio opened
+// with money from another account), enter a snapshot of 0 on the day before.
 import type { AccountType, NetWorthPoint, NetWorthReport } from '../../shared/types.ts';
 import { addDays, daysBetween, isValidDate, lastDayOfMonth, monthOf, monthRange } from '../../shared/dates.ts';
 import { all, type Db } from '../db/db.ts';
 import { HttpError } from '../http/router.ts';
-import { balanceSeries } from './balances.ts';
+import { balanceSeries, firstSnapshot } from './balances.ts';
 
 export type NetWorthInterval = 'day' | 'week' | 'month';
 
@@ -54,11 +61,19 @@ export function netWorthAt(db: Db, dates: string[]): NetWorthReport {
     `SELECT id, name, type, color, is_archived FROM accounts WHERE include_in_net_worth = 1
       ORDER BY is_archived, sort_order, id`,
   );
-  const included: Array<{ id: number; name: string; type: AccountType; color: string | null; series: number[] }> = [];
+  const firstDates = firstDataDates(db);
+  const included: Array<{ id: number; name: string; type: AccountType; color: string | null; firstDate: string | null; series: number[] }> = [];
   for (const a of accounts) {
-    const series = balanceSeries(db, a.id, dates);
+    let series = balanceSeries(db, a.id, dates);
+    let firstDate = firstDates.get(a.id) ?? null;
+    if (a.type === 'investment') {
+      // Snapshots only: the first one is carried backwards (see the header).
+      const first = firstSnapshot(db, a.id);
+      firstDate = first?.date ?? null;
+      if (first) series = series.map((c, i) => (dates[i] < first.date ? first.cents : c));
+    }
     if (a.is_archived && series.every((c) => c === 0)) continue;
-    included.push({ id: a.id, name: a.name, type: a.type, color: a.color ?? null, series });
+    included.push({ id: a.id, name: a.name, type: a.type, color: a.color ?? null, firstDate, series });
   }
   const types = ACCOUNT_TYPE_ORDER.filter((t) => included.some((a) => a.type === t));
 
@@ -87,9 +102,22 @@ export function netWorthAt(db: Db, dates: string[]): NetWorthReport {
   });
 
   return {
-    accounts: included.map(({ id, name, type, color }) => ({ id, name, type, color })),
+    accounts: included.map(({ id, name, type, color, firstDate }) => ({ id, name, type, color, firstDate })),
     points,
   };
+}
+
+/** Per account: the date of its oldest snapshot or booked transaction (accounts without data are absent). */
+function firstDataDates(db: Db): Map<number, string> {
+  const rows = all<{ id: number; d: string }>(
+    db,
+    `SELECT id, MIN(d) AS d FROM (
+       SELECT account_id AS id, MIN(booking_date) AS d FROM transactions WHERE status = 'booked' GROUP BY account_id
+       UNION ALL
+       SELECT account_id AS id, MIN(date) AS d FROM balance_snapshots GROUP BY account_id)
+      GROUP BY id`,
+  );
+  return new Map(rows.map((r) => [Number(r.id), r.d]));
 }
 
 /** 0 = Sunday ... 6 = Saturday. */

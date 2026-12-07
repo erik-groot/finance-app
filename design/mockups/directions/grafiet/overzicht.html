@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Overzicht · Grafiet</title>
+<!-- Grafiet direction mockup (static). Glass only on the floating navigation layer; all money on solid surfaces. -->
+<style>
+/* ===== Grafiet — tokens ===== */
+:root{
+  color-scheme: light dark;
+  --font: -apple-system, BlinkMacSystemFont, system-ui, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --font-round: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+
+  /* canvas + content */
+  --bg:#F3F2EF; --surface:#FFFFFF; --track:#ECE9E4; --fill:#F4F2EE;
+  --hair:rgba(41,35,27,.10);
+  --ink:#1C1B19; --ink-2:#66625B; --ink-3:#76716A;
+  --accent:#2F6B5F; --accent-soft:rgba(47,107,95,.10); --on-accent:#FFFFFF;
+  --pos:#2E7A4B;
+  --warn:#8A5A0E; --warn-soft:#F7EFDD; --warn-line:#E5CD9B; --warn-bar:#C4902F;
+  --neg:#A3402D; --neg-soft:#F9EAE5; --neg-line:#EDC4BA; --neg-bar:#BE5640;
+
+  /* graphite slab (one per screen: the headline object) */
+  --gr:#2A2926; --gr-top:#35332F; --on-gr:#F5F2EC; --on-gr-2:#BEB8AE; --on-gr-3:#958F86;
+  --gr-hair:rgba(255,248,235,.10); --gr-fill:rgba(255,248,235,.09); --gr-mint:#93CDBE; --gr-pos:#A5D7B4;
+
+  --shadow-card:0 1px 2px rgba(45,35,20,.045), 0 0 0 .5px rgba(45,35,20,.035);
+  --shadow-slab:0 22px 40px -22px rgba(30,24,15,.55), 0 2px 8px rgba(30,24,15,.10);
+
+  /* glass (chrome only) */
+  --glass-bg:rgba(250,249,246,.66);
+  --glass-rim-top:rgba(255,255,255,.95); --glass-rim:rgba(255,255,255,.55); --glass-edge-low:rgba(40,30,20,.08);
+  --glass-shadow:0 12px 30px -10px rgba(40,30,15,.30), 0 2px 6px rgba(40,30,15,.07);
+  --glass-fill:rgba(40,34,26,.075); --glass-label:#2A2825;
+
+  /* category groups: muted hue = group, emoji = category */
+  --g-vast-tile:#E7ECF3;  --g-vast:#7187A6;
+  --g-var-tile:#F4ECDD;   --g-var:#B38F55;
+  --g-jaar-tile:#F1E9EF;  --g-jaar:#977189;
+  --g-spaar-tile:#E5EEE2; --g-spaar:#6E9664;
+  --g-in-tile:#E2EFE6;    --g-in-glyph:#3A6E4A;
+
+  --r-card:22px; --r-slab:26px; --tabbar-h:62px; --tabbar-inset:21px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#141413; --surface:#1E1D1B; --track:#2F2D2A; --fill:#252422;
+    --hair:rgba(255,246,232,.085);
+    --ink:#EDEAE4; --ink-2:#A9A49A; --ink-3:#8C877E;
+    --accent:#7DBFAF; --accent-soft:rgba(125,191,175,.14); --on-accent:#0F201C;
+    --pos:#8BC99E;
+    --warn:#E2B068; --warn-soft:rgba(226,176,104,.12); --warn-line:rgba(226,176,104,.40); --warn-bar:#D7A256;
+    --neg:#F0937F; --neg-soft:rgba(240,147,127,.12); --neg-line:rgba(240,147,127,.42); --neg-bar:#E0806B;
+
+    --gr:#262522; --gr-top:#312F2B; --gr-hair:rgba(255,248,235,.09);
+
+    --shadow-card:0 0 0 .5px rgba(255,246,232,.045);
+    --shadow-slab:0 0 0 .5px rgba(255,246,232,.09), 0 20px 36px -20px rgba(0,0,0,.8);
+
+    --glass-bg:rgba(46,44,40,.64);
+    --glass-rim-top:rgba(255,248,235,.22); --glass-rim:rgba(255,248,235,.09); --glass-edge-low:rgba(0,0,0,.45);
+    --glass-shadow:0 14px 32px -10px rgba(0,0,0,.75), 0 2px 6px rgba(0,0,0,.35);
+    --glass-fill:rgba(255,248,235,.11); --glass-label:#ECE8E1;
+
+    --g-vast-tile:#252B33;  --g-vast:#8FA5C4;
+    --g-var-tile:#332C20;   --g-var:#CDAE77;
+    --g-jaar-tile:#33282F;  --g-jaar:#BE9AB3;
+    --g-spaar-tile:#232E22; --g-spaar:#95BD8A;
+    --g-in-tile:#1F2F26;    --g-in-glyph:#9FD0AE;
+  }
+}
+
+/* ===== base ===== */
+*{box-sizing:border-box}
+html{background:var(--bg);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/22px var(--font);-webkit-font-smoothing:antialiased;
+  font-feature-settings:"kern"; overflow-x:hidden}
+.amt{font-variant-numeric:tabular-nums;font-feature-settings:"tnum";white-space:nowrap}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+a{color:inherit;text-decoration:none}
+
+/* ===== phone chrome: status bar, island, home indicator ===== */
+.statusbar{position:fixed;top:0;left:0;right:0;height:54px;z-index:60;display:flex;align-items:center;justify-content:space-between;
+  padding:0 30px 0 50px;color:var(--ink);pointer-events:none}
+.statusbar .time{font:600 17px/22px var(--font);letter-spacing:-.2px;margin-top:4px;width:54px;text-align:center}
+.statusbar .glyphs{display:flex;gap:6px;align-items:center;margin-top:4px}
+.island{position:fixed;top:11px;left:50%;transform:translateX(-50%);width:124px;height:36px;border-radius:20px;background:#000;z-index:61}
+.home-ind{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--ink);opacity:.9;z-index:61}
+
+/* scroll edge: gradient only (no 3rd backdrop layer); appears once content is under it */
+.edge-top{position:fixed;top:0;left:0;right:0;height:140px;z-index:40;pointer-events:none;opacity:0;transition:opacity .2s;
+  background:linear-gradient(to bottom,var(--bg) 0,var(--bg) 86px,color-mix(in srgb,var(--bg) 78%,transparent) 106px,color-mix(in srgb,var(--bg) 30%,transparent) 124px,transparent 140px)}
+.scrolled .edge-top{opacity:1}
+.inline-title{position:fixed;top:58px;left:110px;right:110px;height:44px;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s;pointer-events:none}
+.inline-title b{font:600 17px/22px var(--font)}
+.inline-title small{font:400 12px/15px var(--font);color:var(--ink-2)}
+.scrolled .inline-title{opacity:1;transform:none}
+.edge-bottom{position:fixed;left:0;right:0;bottom:0;height:128px;z-index:29;pointer-events:none;
+  background:linear-gradient(to top,color-mix(in srgb,var(--bg) 92%,transparent) 0,color-mix(in srgb,var(--bg) 70%,transparent) 45%,transparent 100%)}
+
+/* ===== glass material (navigation layer only) ===== */
+.glass{position:fixed;isolation:isolate;color:var(--glass-label);background:var(--glass-bg);
+  -webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);
+  box-shadow:inset 0 1px 0 0 var(--glass-rim-top),inset 0 0 0 .5px var(--glass-rim),inset 0 -1px 0 0 var(--glass-edge-low),var(--glass-shadow)}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:1;
+  background:linear-gradient(165deg,rgba(255,255,255,.85) 0%,rgba(255,255,255,.18) 28%,rgba(255,255,255,0) 55%,rgba(255,255,255,.28) 100%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+@media (prefers-color-scheme: dark){
+  .glass::before{background:linear-gradient(165deg,rgba(255,248,235,.32) 0%,rgba(255,248,235,.06) 30%,rgba(255,248,235,0) 55%,rgba(255,248,235,.12) 100%)}
+}
+
+/* toolbar: one capsule, two buttons (no glass on glass) */
+.toolbar{top:58px;right:16px;height:44px;border-radius:22px;padding:2px;display:flex;z-index:50}
+.toolbar button{all:unset;width:42px;height:40px;display:grid;place-items:center;border-radius:20px;color:inherit;position:relative;z-index:2}
+.toolbar button svg.i{width:22px;height:22px}
+.toolbar .sep{width:.5px;margin:12px 0;background:var(--hair)}
+
+/* floating capsule tab bar with lens */
+.tabbar{left:var(--tabbar-inset);right:var(--tabbar-inset);bottom:var(--tabbar-inset);height:var(--tabbar-h);border-radius:31px;padding:4px;
+  display:grid;grid-template-columns:repeat(5,1fr);z-index:50}
+.tab-lens{position:absolute;z-index:1;top:4px;bottom:4px;left:4px;width:calc((100% - 8px)/5);border-radius:27px;background:var(--glass-fill);
+  transform:translateX(calc(var(--i,0)*100%))}
+.tab{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--glass-label);
+  font:600 10px/12px var(--font);letter-spacing:.1px}
+.tab svg.i{width:25px;height:25px}
+.tab[aria-current="page"]{color:var(--accent)}
+
+/* ===== page ===== */
+main{padding:54px 16px calc(var(--tabbar-h) + var(--tabbar-inset) + 40px)}
+.head{display:flex;align-items:flex-end;min-height:41px;margin-top:6px;padding-right:110px}
+.lt{font:700 34px/41px var(--font);letter-spacing:.2px;margin:0;white-space:nowrap}
+.subtitle{font:400 15px/20px var(--font);color:var(--ink-2);margin:2px 0 0}
+
+.sec{display:flex;align-items:baseline;justify-content:space-between;margin:30px 4px 10px}
+.sec h2{font:700 20px/25px var(--font);margin:0;letter-spacing:.1px}
+.sec .link{font:400 15px/20px var(--font);color:var(--accent);display:inline-flex;align-items:center;gap:1px;padding:8px 0;margin:-8px 0}
+.sec .link svg.i{width:16px;height:16px;stroke-width:2}
+
+.card{background:var(--surface);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+.slab{position:relative;overflow:hidden;border-radius:var(--r-slab);color:var(--on-gr);
+  background:
+    radial-gradient(130% 90% at 100% 0%,rgba(147,205,190,.10),transparent 55%),
+    linear-gradient(180deg,var(--gr-top),var(--gr));
+  box-shadow:inset 0 1px 0 rgba(255,250,240,.08),var(--shadow-slab)}
+
+/* list rows */
+.row{position:relative;display:grid;grid-template-columns:36px 1fr auto;align-items:center;column-gap:12px;padding:11px 16px;min-height:60px}
+.row+.row::before,.dayh+.row::before{content:none}
+.card>.row:not(:last-child):not(:has(+ .dayh))::after{content:"";position:absolute;left:64px;right:0;bottom:0;height:.5px;background:var(--hair)}
+.row .t{font:500 16px/21px var(--font);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .s{font:400 13px/18px var(--font);color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .v{font:600 16px/21px var(--font);text-align:right}
+.row .vs{font:400 12px/16px var(--font);color:var(--ink-3);text-align:right;margin-top:1px}
+.tile{width:36px;height:36px;border-radius:10.5px;display:grid;place-items:center;font-size:19px;line-height:1}
+.tile svg.i{width:20px;height:20px}
+.tile.vast{background:var(--g-vast-tile)} .tile.var{background:var(--g-var-tile)} .tile.jaar{background:var(--g-jaar-tile)}
+.tile.spaar{background:var(--g-spaar-tile)} .tile.in{background:var(--g-in-tile);color:var(--g-in-glyph)}
+.tile.neutral{background:var(--fill);color:var(--ink-2)}
+.pos{color:var(--pos)} .muted{color:var(--ink-3)} .ink2{color:var(--ink-2)}
+.chev{color:var(--ink-3)} .chev svg.i{width:18px;height:18px;stroke-width:2}
+
+</style>
+</head>
+<body>
+<style>
+/* ---- Overzicht ---- */
+.hero{margin-top:18px;padding:18px 18px 16px}
+.hero-top{display:flex;justify-content:space-between;align-items:center;height:24px}
+.hero .lbl{font:500 15px/20px var(--font);color:var(--on-gr-2)}
+.range{display:inline-flex;align-items:center;gap:2px;height:28px;padding:0 8px 0 11px;margin:-2px -4px 0 0;border-radius:14px;background:var(--gr-fill);
+  font:500 13px/18px var(--font);color:var(--on-gr-2)}
+.range svg.i{width:14px;height:14px;stroke-width:2.2}
+.hero-num{font:700 44px/50px var(--font-round);letter-spacing:-.8px;margin-top:6px;color:var(--on-gr)}
+.hero-num .cur{font-size:26px;font-weight:600;color:var(--on-gr-2);margin-right:6px;letter-spacing:0;vertical-align:2px}
+.hero-num .cents{font-size:26px;font-weight:600;color:var(--on-gr-2);letter-spacing:0}
+.verdict{font:400 15px/21px var(--font);color:var(--on-gr-2);margin:6px 0 0;max-width:310px}
+.verdict b{font-weight:600;color:var(--gr-pos)}
+.spark{display:block;width:100%;height:64px;margin-top:14px;overflow:visible}
+.spark-x{display:flex;justify-content:space-between;font:500 11px/13px var(--font);color:var(--on-gr-3);margin-top:6px}
+.split{display:flex;gap:2px;height:8px;margin-top:16px}
+.split i{display:block;height:100%;border-radius:4px;background:var(--gr-mint)}
+.split i.debt{flex:0 0 5px;background:rgba(255,248,235,.42)}
+.split-legend{display:flex;justify-content:space-between;margin-top:9px;font:400 13px/18px var(--font);color:var(--on-gr-2)}
+.split-legend b{font-weight:600;color:var(--on-gr);margin-left:4px}
+.split-legend .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--gr-mint)}
+.split-legend .dot.d{background:rgba(255,248,235,.5);margin:0 0 0 6px}
+
+.attn{margin-top:12px;border-radius:20px}
+.attn .tile{border-radius:50%;background:var(--warn-soft);color:var(--warn)}
+.attn .tile svg.i{width:19px;height:19px}
+
+.month{padding:16px 16px 4px}
+.m-top{display:flex;justify-content:space-between;align-items:baseline}
+.lbl{font:500 15px/20px var(--font);color:var(--ink-2)}
+.m-date{font:400 13px/18px var(--font);color:var(--ink-3)}
+.m-num{font:700 32px/38px var(--font-round);letter-spacing:-.5px;margin-top:2px}
+.m-verdict{font:400 15px/20px var(--font);color:var(--ink-2);margin:4px 0 0}
+.delta{display:inline-flex;align-items:center;gap:1px;font-weight:600}
+.delta svg.i{width:16px;height:16px;stroke-width:2.2}
+.pace{display:block;width:100%;height:150px;margin-top:14px;overflow:visible}
+.pace .grid{stroke:var(--hair);stroke-width:1;stroke-dasharray:1 3}
+.pace .base{stroke:var(--hair);stroke-width:1}
+.pace text{font:500 11px var(--font);fill:var(--ink-3)}
+.pace text.today{fill:var(--ink);font-weight:600}
+.pace .prev{stroke:var(--ink);stroke-opacity:.38;stroke-width:1.6;stroke-dasharray:1.5 4;fill:none;stroke-linecap:round}
+.pace .cur{stroke:var(--accent);stroke-width:2.4;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.pace .now{stroke:var(--ink);stroke-opacity:.22;stroke-width:1;stroke-dasharray:2 3}
+.pace .dot{fill:var(--accent);stroke:var(--surface);stroke-width:2.5}
+.pace .pdot{fill:var(--surface);stroke:var(--ink);stroke-opacity:.45;stroke-width:1.5}
+.legend{display:flex;gap:18px;margin-top:10px;font:400 13px/18px var(--font);color:var(--ink-2)}
+.legend span{white-space:nowrap}
+.legend b{font-weight:600;color:var(--ink);margin-left:3px}
+.sw{display:inline-block;width:16px;height:0;vertical-align:4px;margin-right:6px;border-top:2.4px solid var(--accent);border-radius:2px}
+.sw.prev{border-top:2px dotted color-mix(in srgb,var(--ink) 45%,transparent)}
+.m-stats{display:grid;grid-template-columns:1fr 1fr;margin-top:14px;border-top:.5px solid var(--hair)}
+.m-stats>div{padding:12px 0 12px}
+.m-stats>div+div{padding-left:16px;border-left:.5px solid var(--hair)}
+.m-stats .lbl{display:block;font-size:13px;line-height:18px}
+.m-stats b{display:block;font:600 19px/24px var(--font);margin-top:1px}
+.m-stats small{display:block;font:400 12px/16px var(--font);color:var(--ink-3);margin-top:1px}
+
+.soon{display:flex;gap:10px;overflow-x:auto;margin:0 -16px;padding:2px 16px 4px;scroll-snap-type:x mandatory;scroll-padding-inline:16px;scrollbar-width:none}
+.soon::-webkit-scrollbar{display:none}
+.soon-card{flex:0 0 142px;scroll-snap-align:start;padding:12px 12px 13px;border-radius:20px}
+.soon-card.need{box-shadow:inset 0 0 0 1px var(--warn-line),var(--shadow-card)}
+.soon-top{display:flex;justify-content:space-between;align-items:flex-start}
+.soon-top .tile{width:32px;height:32px;border-radius:9.5px;font-size:17px}
+.soon-date{text-align:right}
+.soon-date b{display:block;font:600 13px/17px var(--font)}
+.soon-date small{display:block;font:400 12px/15px var(--font);color:var(--ink-3)}
+.soon-name{font:500 15px/20px var(--font);margin-top:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.soon-amt{font:600 15px/20px var(--font);margin-top:1px}
+.soon-need{font:600 13px/20px var(--font);color:var(--warn);margin-top:1px;display:flex;align-items:center;gap:4px}
+.soon-need svg.i{width:13px;height:13px;stroke-width:2}
+
+.mask{color:var(--ink-3);font-variant-numeric:tabular-nums;margin-left:2px}
+.warn-note{display:inline-flex;align-items:center;gap:3px;color:var(--warn);font-weight:500}
+.warn-note svg.i{width:12px;height:12px;stroke-width:2.2}
+.dayh{display:flex;justify-content:space-between;padding:12px 16px 2px;font:600 13px/18px var(--font);color:var(--ink-2)}
+.dayh span{font-weight:400;color:var(--ink-3)}
+.foot-link{display:flex;justify-content:center;align-items:center;gap:2px;height:48px;border-top:.5px solid var(--hair);font:400 15px/20px var(--font);color:var(--accent)}
+.foot-link svg.i{width:16px;height:16px;stroke-width:2}
+</style>
+
+<main>
+  <div class="head"><h1 class="lt">Overzicht</h1></div>
+  <p class="subtitle">Woensdag 18 november</p>
+
+  <!-- Graphite slab: the screen's one headline object -->
+  <section class="slab hero" aria-label="Vermogen">
+    <div class="hero-top">
+      <span class="lbl">Vermogen</span>
+      <span class="range">1 jaar<svg class="i"><use href="#i-chev-d"/></svg></span>
+    </div>
+    <div class="hero-num amt"><span class="cur">€</span>22.028<span class="cents">,31</span></div>
+    <p class="verdict">Gegroeid met <b class="amt">+€&nbsp;860,23</b> in 30&nbsp;dagen en <b class="amt">+€&nbsp;7.135,34</b> sinds januari.</p>
+    <svg class="spark" viewBox="0 0 326 64" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#93CDBE" stop-opacity=".26"/><stop offset="1" stop-color="#93CDBE" stop-opacity="0"/></linearGradient></defs>
+      <path d="M0.0 50.7 L0.9 50.9 L1.9 51.1 L3.7 51.7 L5.6 52.4 L7.4 53.0 L9.3 55.1 L11.1 56.2 L13.0 57.3 L14.8 58.4 L15.7 36.8 L16.7 37.2 L18.5 38.3 L20.4 40.0 L22.2 41.6 L24.1 42.3 L25.9 42.7 L26.9 43.0 L27.8 43.3 L28.7 53.2 L29.6 53.5 L31.5 54.1 L33.3 54.7 L35.2 55.2 L37.0 55.8 L38.9 56.4 L40.8 56.8 L42.6 57.4 L43.5 57.7 L44.5 36.0 L46.3 37.2 L48.2 38.5 L50.0 39.0 L51.9 39.6 L53.7 41.4 L55.6 41.8 L56.5 42.1 L57.4 52.1 L58.3 52.3 L59.3 52.5 L61.1 53.6 L63.0 54.3 L64.8 54.9 L66.7 55.5 L68.5 56.1 L70.4 56.7 L72.2 57.2 L73.2 35.4 L74.1 35.6 L75.9 36.4 L77.8 36.8 L79.6 37.5 L81.5 37.9 L83.4 48.2 L84.3 48.5 L85.2 48.6 L87.1 49.3 L88.9 49.8 L90.8 50.5 L92.6 51.0 L94.5 52.2 L96.3 53.5 L98.2 54.1 L99.1 32.3 L100.0 32.5 L101.9 33.1 L103.7 34.3 L105.6 34.8 L107.4 35.3 L109.3 35.8 L110.2 36.2 L111.1 36.5 L112.1 46.7 L113.0 46.9 L114.8 47.6 L116.7 48.3 L118.5 48.9 L120.4 49.5 L122.3 50.2 L124.1 50.8 L126.0 51.4 L126.9 51.8 L127.8 30.0 L129.7 30.6 L131.5 31.1 L133.4 31.7 L135.2 32.2 L137.1 32.7 L138.9 33.3 L139.8 42.9 L140.8 43.1 L142.6 45.3 L144.5 45.9 L146.3 46.4 L148.2 46.9 L150.0 47.4 L151.9 48.1 L153.7 49.5 L154.7 49.7 L155.6 13.7 L157.4 14.3 L159.3 16.0 L161.1 16.5 L163.0 17.0 L164.9 17.7 L166.7 18.2 L167.6 18.6 L168.6 28.0 L169.5 28.3 L170.4 28.6 L172.3 29.1 L174.1 29.6 L176.0 30.4 L177.8 31.1 L179.7 31.7 L181.5 32.4 L183.4 32.9 L184.3 11.1 L185.2 11.4 L187.1 11.8 L188.9 12.3 L190.8 13.3 L192.6 13.7 L194.5 14.2 L195.4 14.5 L196.3 24.6 L197.3 24.9 L198.2 25.1 L200.0 25.8 L201.9 26.4 L203.8 27.0 L205.6 27.7 L207.5 28.9 L209.3 30.2 L211.2 31.4 L212.1 10.7 L213.0 11.3 L214.9 12.6 L216.7 13.7 L218.6 14.9 L220.4 16.1 L222.3 17.2 L223.2 17.8 L224.1 18.4 L225.1 28.3 L226.0 28.8 L227.8 29.9 L229.7 31.1 L231.5 31.5 L233.4 32.0 L235.2 32.7 L237.1 33.1 L238.9 33.7 L239.9 34.0 L240.8 12.2 L242.6 12.8 L244.5 13.3 L246.4 13.7 L248.2 14.4 L250.1 14.9 L251.9 15.6 L252.8 15.8 L253.8 25.4 L254.7 25.7 L255.6 25.9 L257.5 26.6 L259.3 27.1 L261.2 27.6 L263.0 28.2 L264.9 28.8 L266.7 30.3 L268.6 30.8 L269.5 8.9 L270.4 9.1 L272.3 9.6 L274.1 10.3 L276.0 10.9 L277.8 11.4 L279.7 11.8 L280.6 12.1 L281.5 21.6 L282.5 22.0 L283.4 22.3 L285.3 22.8 L287.1 24.7 L289.0 25.3 L290.8 25.8 L292.7 26.3 L294.5 26.9 L296.4 27.5 L297.3 5.7 L298.2 6.0 L300.1 6.5 L301.9 7.2 L303.8 7.6 L305.6 8.2 L307.5 8.6 L308.4 9.0 L309.3 10.2 L310.3 20.2 L311.2 21.7 L313.0 22.4 L314.9 23.1 L316.7 24.3 L318.6 24.7 L320.4 25.3 L322.3 25.8 L324.1 26.4 L325.1 26.7 L326.0 5.0 L326 64 L0 64 Z" fill="url(#sg)"/>
+      <path d="M0.0 50.7 L0.9 50.9 L1.9 51.1 L3.7 51.7 L5.6 52.4 L7.4 53.0 L9.3 55.1 L11.1 56.2 L13.0 57.3 L14.8 58.4 L15.7 36.8 L16.7 37.2 L18.5 38.3 L20.4 40.0 L22.2 41.6 L24.1 42.3 L25.9 42.7 L26.9 43.0 L27.8 43.3 L28.7 53.2 L29.6 53.5 L31.5 54.1 L33.3 54.7 L35.2 55.2 L37.0 55.8 L38.9 56.4 L40.8 56.8 L42.6 57.4 L43.5 57.7 L44.5 36.0 L46.3 37.2 L48.2 38.5 L50.0 39.0 L51.9 39.6 L53.7 41.4 L55.6 41.8 L56.5 42.1 L57.4 52.1 L58.3 52.3 L59.3 52.5 L61.1 53.6 L63.0 54.3 L64.8 54.9 L66.7 55.5 L68.5 56.1 L70.4 56.7 L72.2 57.2 L73.2 35.4 L74.1 35.6 L75.9 36.4 L77.8 36.8 L79.6 37.5 L81.5 37.9 L83.4 48.2 L84.3 48.5 L85.2 48.6 L87.1 49.3 L88.9 49.8 L90.8 50.5 L92.6 51.0 L94.5 52.2 L96.3 53.5 L98.2 54.1 L99.1 32.3 L100.0 32.5 L101.9 33.1 L103.7 34.3 L105.6 34.8 L107.4 35.3 L109.3 35.8 L110.2 36.2 L111.1 36.5 L112.1 46.7 L113.0 46.9 L114.8 47.6 L116.7 48.3 L118.5 48.9 L120.4 49.5 L122.3 50.2 L124.1 50.8 L126.0 51.4 L126.9 51.8 L127.8 30.0 L129.7 30.6 L131.5 31.1 L133.4 31.7 L135.2 32.2 L137.1 32.7 L138.9 33.3 L139.8 42.9 L140.8 43.1 L142.6 45.3 L144.5 45.9 L146.3 46.4 L148.2 46.9 L150.0 47.4 L151.9 48.1 L153.7 49.5 L154.7 49.7 L155.6 13.7 L157.4 14.3 L159.3 16.0 L161.1 16.5 L163.0 17.0 L164.9 17.7 L166.7 18.2 L167.6 18.6 L168.6 28.0 L169.5 28.3 L170.4 28.6 L172.3 29.1 L174.1 29.6 L176.0 30.4 L177.8 31.1 L179.7 31.7 L181.5 32.4 L183.4 32.9 L184.3 11.1 L185.2 11.4 L187.1 11.8 L188.9 12.3 L190.8 13.3 L192.6 13.7 L194.5 14.2 L195.4 14.5 L196.3 24.6 L197.3 24.9 L198.2 25.1 L200.0 25.8 L201.9 26.4 L203.8 27.0 L205.6 27.7 L207.5 28.9 L209.3 30.2 L211.2 31.4 L212.1 10.7 L213.0 11.3 L214.9 12.6 L216.7 13.7 L218.6 14.9 L220.4 16.1 L222.3 17.2 L223.2 17.8 L224.1 18.4 L225.1 28.3 L226.0 28.8 L227.8 29.9 L229.7 31.1 L231.5 31.5 L233.4 32.0 L235.2 32.7 L237.1 33.1 L238.9 33.7 L239.9 34.0 L240.8 12.2 L242.6 12.8 L244.5 13.3 L246.4 13.7 L248.2 14.4 L250.1 14.9 L251.9 15.6 L252.8 15.8 L253.8 25.4 L254.7 25.7 L255.6 25.9 L257.5 26.6 L259.3 27.1 L261.2 27.6 L263.0 28.2 L264.9 28.8 L266.7 30.3 L268.6 30.8 L269.5 8.9 L270.4 9.1 L272.3 9.6 L274.1 10.3 L276.0 10.9 L277.8 11.4 L279.7 11.8 L280.6 12.1 L281.5 21.6 L282.5 22.0 L283.4 22.3 L285.3 22.8 L287.1 24.7 L289.0 25.3 L290.8 25.8 L292.7 26.3 L294.5 26.9 L296.4 27.5 L297.3 5.7 L298.2 6.0 L300.1 6.5 L301.9 7.2 L303.8 7.6 L305.6 8.2 L307.5 8.6 L308.4 9.0 L309.3 10.2 L310.3 20.2 L311.2 21.7 L313.0 22.4 L314.9 23.1 L316.7 24.3 L318.6 24.7 L320.4 25.3 L322.3 25.8 L324.1 26.4 L325.1 26.7 L326.0 5.0" fill="none" stroke="#F5F2EC" stroke-opacity=".82" stroke-width="1.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <div class="spark-x" aria-hidden="true"><span>dec</span><span>mrt</span><span>jun</span><span>sep</span><span>nu</span></div>
+    <div class="split" role="img" aria-label="Bezittingen tegenover schulden"><i style="flex:1"></i><i class="debt"></i></div>
+    <div class="split-legend">
+      <span><i class="dot"></i>Bezittingen<b class="amt">€&nbsp;22.165,96</b></span>
+      <span>Schulden<b class="amt">€&nbsp;137,65</b><i class="dot d"></i></span>
+    </div>
+  </section>
+
+  <!-- D1/D2: one compact attention row instead of two big notices + pill -->
+  <a class="card row attn" href="#">
+    <span class="tile"><svg class="i"><use href="#i-alert"/></svg></span>
+    <span style="min-width:0"><div class="t">2 punten vragen aandacht</div><div class="s">Creditcardsaldo · 10 zonder categorie</div></span>
+    <span class="chev"><svg class="i"><use href="#i-chev-r"/></svg></span>
+  </a>
+
+  <div class="sec"><h2>November</h2><a class="link" href="budget.html">Budget<svg class="i"><use href="#i-chev-r"/></svg></a></div>
+  <section class="card month">
+    <div class="m-top"><span class="lbl">Uitgegeven</span><span class="m-date">t/m 18 nov</span></div>
+    <div class="m-num amt">€&nbsp;1.642,18</div>
+    <p class="m-verdict"><span class="delta pos"><svg class="i"><use href="#i-arrow-dr"/></svg><span class="amt">€&nbsp;163,22</span></span> minder dan op 18 oktober</p>
+    <svg class="pace" viewBox="0 0 326 150" aria-label="Cumulatieve uitgaven november tegenover oktober">
+      <defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--accent);stop-opacity:.16"/><stop offset="1" style="stop-color:var(--accent);stop-opacity:0"/></linearGradient></defs>
+      <line class="grid" x1="0" y1="32" x2="326" y2="32"/>
+      <line class="grid" x1="0" y1="80" x2="326" y2="80"/>
+      <line class="base" x1="0" y1="128" x2="326" y2="128"/>
+      <text class="amt" x="326" y="27" text-anchor="end">€ 2.000</text>
+      <text class="amt" x="326" y="75" text-anchor="end">€ 1.000</text>
+      <path d="M0 128 L0 71.5 L11.2 64.2 L22.5 63.8 L45.0 63.1 L56.2 62.7 L78.7 62.1 L89.9 61.8 L101.2 61.2 L123.7 60.8 L134.9 60.2 L146.1 59.6 L157.4 59.2 L168.6 57.1 L179.9 53.1 L191.1 49.2 L191.1 128 Z" fill="url(#pg)"/>
+      <path class="prev" d="M0 69.9 L11.2 61.8 L33.7 59.8 L56.2 57.4 L78.7 55.0 L101.2 52.2 L123.7 49.3 L146.1 46.4 L168.6 43.9 L191.1 41.3 L213.6 38.6 L236.1 35.4 L258.6 32.5 L281.0 29.7 L303.5 26.6 L326.0 24.1"/>
+      <line class="now" x1="191.1" y1="41" x2="191.1" y2="128"/>
+      <path class="cur" d="M0 71.5 L11.2 64.2 L22.5 63.8 L45.0 63.1 L56.2 62.7 L78.7 62.1 L89.9 61.8 L101.2 61.2 L123.7 60.8 L134.9 60.2 L146.1 59.6 L157.4 59.2 L168.6 57.1 L179.9 53.1 L191.1 49.2"/>
+      <circle class="pdot" cx="191.1" cy="41.3" r="3"/>
+      <circle class="dot" cx="191.1" cy="49.2" r="5"/>
+      <text x="0" y="146">1 nov</text>
+      <text class="today" x="191.1" y="146" text-anchor="middle">vandaag</text>
+      <text x="326" y="146" text-anchor="end">30 nov</text>
+    </svg>
+    <div class="legend">
+      <span><i class="sw"></i>November</span>
+      <span><i class="sw prev"></i>Oktober<b class="amt">€&nbsp;1.805,40</b></span>
+    </div>
+    <div class="m-stats">
+      <div><span class="lbl">Inkomsten</span><b class="amt pos">+€&nbsp;3.450,00</b><small>Salaris · 18 nov</small></div>
+      <div><span class="lbl">Over deze maand</span><b class="amt">€&nbsp;1.807,82</b><small>inkomsten min uitgaven</small></div>
+    </div>
+  </section>
+
+  <div class="sec"><h2>Binnenkort</h2><a class="link" href="#">Alles<svg class="i"><use href="#i-chev-r"/></svg></a></div>
+  <div class="soon">
+    <a class="card soon-card" href="#">
+      <div class="soon-top"><span class="tile vast">💧</span><span class="soon-date"><b>24 nov</b><small>over 6 dagen</small></span></div>
+      <div class="soon-name">Water</div>
+      <div class="soon-amt amt">€&nbsp;24,00</div>
+    </a>
+    <a class="card soon-card" href="#">
+      <div class="soon-top"><span class="tile vast">📺</span><span class="soon-date"><b>27 nov</b><small>over 9 dagen</small></span></div>
+      <div class="soon-name">Streaming</div>
+      <div class="soon-amt amt">€&nbsp;10,76</div>
+    </a>
+    <a class="card soon-card need" href="#">
+      <div class="soon-top"><span class="tile spaar">🎄</span><span class="soon-date"><b>15 dec</b><small>over 4 weken</small></span></div>
+      <div class="soon-name">Kerst</div>
+      <div class="soon-need"><svg class="i"><use href="#i-half-c"/></svg>nog <span class="amt">€&nbsp;50,00</span></div>
+    </a>
+    <a class="card soon-card need" href="#">
+      <div class="soon-top"><span class="tile jaar">🧾</span><span class="soon-date"><b>31 jan</b><small>over 10 weken</small></span></div>
+      <div class="soon-name">Gemeentelijke belastingen</div>
+      <div class="soon-need"><svg class="i"><use href="#i-half-c"/></svg>nog <span class="amt">€&nbsp;38,00</span></div>
+    </a>
+  </div>
+
+  <div class="sec"><h2>Rekeningen</h2><a class="link" href="#">Beheren<svg class="i"><use href="#i-chev-r"/></svg></a></div>
+  <section class="card">
+    <a class="row" href="#">
+      <span class="tile neutral"><svg class="i"><use href="#i-bank"/></svg></span>
+      <span style="min-width:0"><div class="t">Betaalrekening</div><div class="s">Rabobank<span class="mask"> ··6789</span></div></span>
+      <span><div class="v amt">€&nbsp;4.749,21</div></span>
+    </a>
+    <a class="row" href="#">
+      <span class="tile neutral"><svg class="i"><use href="#i-piggy"/></svg></span>
+      <span style="min-width:0"><div class="t">Spaarrekening</div><div class="s">Rabobank<span class="mask"> ··5264</span></div></span>
+      <span><div class="v amt">€&nbsp;17.416,75</div></span>
+    </a>
+    <a class="row" href="#">
+      <span class="tile neutral"><svg class="i"><use href="#i-card"/></svg></span>
+      <span style="min-width:0"><div class="t">Creditcard</div><div class="s">GoldCard<span class="mask"> ··9876</span></div></span>
+      <span><div class="v amt">€&nbsp;-137,65</div><div class="vs"><span class="warn-note"><svg class="i"><use href="#i-alert"/></svg>saldo onbekend</span></div></span>
+    </a>
+  </section>
+
+  <div class="sec"><h2>Recent</h2><a class="link" href="#">Alle transacties<svg class="i"><use href="#i-chev-r"/></svg></a></div>
+  <section class="card">
+    <div class="dayh">Vandaag<span>wo 18 nov</span></div>
+    <a class="row" href="#">
+      <span class="tile in"><svg class="i"><use href="#i-tray-in"/></svg></span>
+      <span style="min-width:0"><div class="t">Salaris</div><div class="s">Voorbeeld Software BV</div></span>
+      <span><div class="v amt pos">+€&nbsp;3.450,00</div></span>
+    </a>
+    <a class="row" href="#">
+      <span class="tile var">🛒</span>
+      <span style="min-width:0"><div class="t">Albert Heijn</div><div class="s">Boodschappen · Betaal</div></span>
+      <span><div class="v amt">€&nbsp;-68,13</div></span>
+    </a>
+    <a class="row" href="#">
+      <span class="tile var">🚆</span>
+      <span style="min-width:0"><div class="t">NS</div><div class="s">OV · Betaal</div></span>
+      <span><div class="v amt">€&nbsp;-12,40</div></span>
+    </a>
+    <div class="dayh" style="border-top:.5px solid var(--hair);margin-top:0">Gisteren<span>di 17 nov</span></div>
+    <a class="row" href="#">
+      <span class="tile var">🍽️</span>
+      <span style="min-width:0"><div class="t">Restaurant De Haven</div><div class="s">Uit eten · Creditcard</div></span>
+      <span><div class="v amt">€&nbsp;-86,50</div></span>
+    </a>
+    <a class="row" href="#">
+      <span class="tile var">🎁</span>
+      <span style="min-width:0"><div class="t">Bol.com</div><div class="s">Cadeaus · Betaal</div></span>
+      <span><div class="v amt">€&nbsp;-34,99</div></span>
+    </a>
+  </section>
+</main>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-house" viewBox="0 0 24 24"><path d="M3.5 10.2 12 3.5l8.5 6.7"/><path d="M5.5 8.8V19a1.5 1.5 0 0 0 1.5 1.5h3v-5.5h4v5.5h3a1.5 1.5 0 0 0 1.5-1.5V8.8"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M18.5 7.5V5.8a1.8 1.8 0 0 0-2.2-1.7L5 6.6A2 2 0 0 0 3.5 8.5"/><rect x="3.5" y="7.5" width="17" height="12.5" rx="2.5"/><path d="M20.5 11.5h-3.2a2 2 0 0 0 0 4h3.2"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7.5 3.5 4 7l3.5 3.5"/><path d="M4 7h15"/><path d="m16.5 13.5 3.5 3.5-3.5 3.5"/><path d="M20 17H5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v14.5A1.5 1.5 0 0 0 5.5 20H20"/><path d="M8.5 16v-4"/><path d="M12.5 16V8"/><path d="M16.5 16v-6"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="8.2" cy="12" r=".6" fill="currentColor"/><circle cx="12" cy="12" r=".6" fill="currentColor"/><circle cx="15.8" cy="12" r=".6" fill="currentColor"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12.3a.9.9 0 0 1 0-.6C4 7.9 7.7 5.5 12 5.5s8 2.4 9.5 6.2a.9.9 0 0 1 0 .6C20 16.1 16.3 18.5 12 18.5s-8-2.4-9.5-6.2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><circle cx="18.5" cy="12" r="1.1" fill="currentColor"/></symbol>
+    <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+    <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 4.3 3 17a2 2 0 0 0 1.7 3h14.6A2 2 0 0 0 21 17L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-arrow-dr" viewBox="0 0 24 24"><path d="m7 7 10 10"/><path d="M17 8.5V17H8.5"/></symbol>
+    <symbol id="i-arrow-ur" viewBox="0 0 24 24"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M7 14.5h3"/></symbol>
+    <symbol id="i-piggy" viewBox="0 0 24 24"><path d="M18.5 6.5c-1.3 0-2.4.8-2.8 1.7A9 9 0 0 0 12.5 7.6C8 7.6 5 10.2 5 13.4c0 1.7.9 3.2 2.3 4.2V20h3v-1.5h3.4V20h3v-2.6c.9-.6 1.6-1.4 2-2.4H20v-3.5h-1.4a5 5 0 0 0-1-1.9z"/><path d="M5 12.2c-1.2-.1-2-1-2-2.2"/><path d="M15.5 11.2h.01"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3.5 9.5 12 4.5l8.5 5"/><path d="M5.5 10v7.5"/><path d="M10 10v7.5"/><path d="M14 10v7.5"/><path d="M18.5 10v7.5"/><path d="M3.5 20h17"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 9.5 17 19 7.5"/></symbol>
+    <symbol id="i-minus-c" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-half-c" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-tray-in" viewBox="0 0 24 24"><path d="M12 3.5v10"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M4 15v3a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 18v-3"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 16v-4.5"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 3 4.5 13.5H12L11 21l8.5-10.5H12z"/></symbol>
+    <symbol id="i-arrows" viewBox="0 0 24 24"><path d="M4 8h14"/><path d="m14.5 4.5 3.5 3.5-3.5 3.5"/><path d="M20 16H6"/><path d="M9.5 12.5 6 16l3.5 3.5"/></symbol>
+  </defs>
+</svg>
+
+<div class="statusbar" aria-hidden="true">
+  <span class="time">9:41</span>
+  <span class="glyphs">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7.5" width="3" height="4.5" rx="1"/><rect x="5" y="5.2" width="3" height="6.8" rx="1"/><rect x="10" y="2.8" width="3" height="9.2" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+    <svg width="17" height="12" viewBox="0 0 17 12"><path d="M1.4 4.3a10.2 10.2 0 0 1 14.2 0M3.9 6.9a6.6 6.6 0 0 1 9.2 0" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round"/><circle cx="8.5" cy="10.2" r="1.6" fill="currentColor"/></svg>
+    <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.8" stroke="currentColor" stroke-opacity=".4" fill="none"/><rect x="2" y="2" width="17.5" height="9" rx="2.3" fill="currentColor"/><path d="M25 4.4v4.2c.8-.3 1.4-1.1 1.4-2.1s-.6-1.8-1.4-2.1z" fill="currentColor" fill-opacity=".45"/></svg>
+  </span>
+</div>
+<div class="island" aria-hidden="true"></div>
+<div class="edge-top" aria-hidden="true"></div>
+<div class="inline-title" aria-hidden="true"><b>Overzicht</b></div>
+
+<div class="glass toolbar" role="toolbar" aria-label="Acties">
+  <button aria-label="Bedragen verbergen"><svg class="i"><use href="#i-eye"/></svg></button>
+  <span class="sep"></span>
+  <button aria-label="Menu"><svg class="i"><use href="#i-ellipsis"/></svg></button>
+</div>
+
+<div class="edge-bottom" aria-hidden="true"></div>
+<nav class="glass tabbar" aria-label="Hoofdnavigatie" style="--i:0">
+  <span class="tab-lens" aria-hidden="true"></span>
+  <a class="tab" href="overzicht.html" aria-current="page"><svg class="i"><use href="#i-house"/></svg><span>Overzicht</span></a>
+  <a class="tab" href="budget.html"><svg class="i"><use href="#i-wallet"/></svg><span>Budget</span></a>
+  <a class="tab" href="#"><svg class="i"><use href="#i-swap"/></svg><span>Transacties</span></a>
+  <a class="tab" href="#"><svg class="i"><use href="#i-chart"/></svg><span>Rapporten</span></a>
+  <a class="tab" href="#"><svg class="i"><use href="#i-dots"/></svg><span>Meer</span></a>
+</nav>
+<div class="home-ind" aria-hidden="true"></div>
+<script>
+  (function(){var h=document.documentElement;function f(){h.classList.toggle('scrolled',window.scrollY>44)}addEventListener('scroll',f,{passive:true});f();})();
+</script>
+
+</body>
+</html>

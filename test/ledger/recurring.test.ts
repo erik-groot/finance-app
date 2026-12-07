@@ -41,6 +41,7 @@ test('monthly subscription by SEPA creditor id: cadence, next date, monthly equi
     categoryName: 'Abonnementen',
     cadence: 'monthly',
     averageCents: -1_299,
+    currentCents: -1_299,
     lastDate: '2026-11-15',
     nextExpectedDate: '2026-12-15',
     occurrences: 12,
@@ -60,6 +61,8 @@ test('yearly insurance with only two payments, price increase included', () => {
   assert.equal(y.monthlyEquivalentCents, Math.round(-47_000 / 12));
   assert.equal(y.priceChangePct, 4.4);
   assert.equal(y.averageCents, -46_000);
+  // The charge to expect is the new price, not the mean of the old and the new one.
+  assert.equal(y.currentCents, -47_000);
 });
 
 test('price increase on a monthly subscription stays visible and sets the monthly equivalent', () => {
@@ -72,6 +75,8 @@ test('price increase on a monthly subscription stays visible and sets the monthl
   assert.equal(s.cadence, 'monthly');
   assert.equal(s.key, 'videodienst');
   assert.equal(s.monthlyEquivalentCents, -1_299);
+  assert.equal(s.currentCents, -1_299); // a monthly item: the charge is the monthly equivalent
+  assert.ok(s.averageCents > -1_299);   // the mean still lags behind the old price
   assert.equal(s.priceChangePct, 18.2);
 
   // A price change on the very last payment already counts as the new price.
@@ -132,6 +137,8 @@ test('weekly and quarterly cadences, salary as income, sorted by monthly equival
   assert.equal(weekly.nextExpectedDate, '2026-12-04');
   assert.equal(items[2].nextExpectedDate, '2026-12-28');
   assert.equal(items[0].averageCents, Math.round((310_000 * 6 + 5_000) / 6));
+  // Per charge, not per month: a weekly € 50 and a quarterly € 60.
+  assert.deepEqual(items.map((i) => i.currentCents), [315_000, -5_000, -6_000]);
 });
 
 test('transfers, own accounts, pending rows and same-day splits are handled', () => {

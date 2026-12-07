@@ -136,28 +136,30 @@ test('checkSplit: the docs example is ready to save and drops empty lines from t
 });
 
 test('checkSplit: remainder, too few lines and unreadable amounts block saving', () => {
+  // Messages call split parts "delen" (DESIGN §9b: "regel" only means a categorisation rule), so the expected
+  // wording changed from "regels" / "regel 2" to "delen" / "deel 2" with the Grafiet & Papier redesign.
   const rest = checkSplit([draft('10'), draft('20')], -7480);
   assert.match(rest.problem ?? '', /nog €\s44,80 te verdelen/);
   const over = checkSplit([draft('60'), draft('20')], -7480);
   assert.match(over.problem ?? '', /€\s5,20 te veel verdeeld/);
   const one = checkSplit([draft('74,80'), draft('')], -7480);
-  assert.match(one.problem ?? '', /minstens twee regels/);
+  assert.match(one.problem ?? '', /minstens twee delen/);
   assert.equal(one.remainderCents, 0);
   const zeroLine = checkSplit([draft('74,80'), draft('0', 2)], -7480);
-  assert.match(zeroLine.problem ?? '', /minstens twee regels/, 'zero lines do not count');
+  assert.match(zeroLine.problem ?? '', /minstens twee delen/, 'zero lines do not count');
   const bad = checkSplit([draft('60', 1, 41), draft('6,3x', 2, 42)], -7480);
   assert.deepEqual(bad.invalidKeys, [42]);
-  assert.match(bad.problem ?? '', /regel 2/);
+  assert.match(bad.problem ?? '', /deel 2/);
 });
 
 test('checkSplit: uncategorised lines are allowed with a warning; mixed signs are fine', () => {
   const c = checkSplit([draft('80', 1), draft('-5,20', null)], -7480);
   assert.equal(c.problem, null);
   assert.equal(c.uncategorized, 1);
-  assert.match(c.warning ?? '', /1 regel heeft geen categorie/);
+  assert.match(c.warning ?? '', /1 deel heeft geen categorie/); // "delen", DESIGN §9b
   assert.deepEqual(c.lines.map((l) => l.amountCents), [-8000, 520]);
   const two = checkSplit([draft('30', null), draft('44,80', null)], -7480);
-  assert.match(two.warning ?? '', /2 regels hebben geen categorie/);
+  assert.match(two.warning ?? '', /2 delen hebben geen categorie/);
   const income = checkSplit([draft('2000', 30), draft('500', 31)], 250000);
   assert.equal(income.problem, null);
   assert.deepEqual(income.lines.map((l) => l.amountCents), [200000, 50000]);
@@ -297,7 +299,7 @@ test('checkSplit: remember is blocked, with the right reason, for a mixed-sign s
   assert.equal(plain.mixedSign, false);
   assert.equal(plain.rememberProblem, null);
   const uncat = checkSplit([draft('50', 1), draft('39', null)], -8900);
-  assert.match(uncat.rememberProblem ?? '', /elke regel een categorie/);
+  assert.match(uncat.rememberProblem ?? '', /elk deel een categorie/); // "delen", DESIGN §9b
   // € 25 000 000,00 with a € 0,01 line: below 1 ppm, the server would refuse the template.
   const tiny = checkSplit([draft('24999999,99', 1), draft('0,01', 2)], -2_500_000_000);
   assert.equal(tiny.problem, null);

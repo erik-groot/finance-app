@@ -1,0 +1,173 @@
+/* ---------- Transacties (DESIGN §6 Transaction row + Day section, §8 Transacties; mockups transacties.html,
+   transactie.html). Shared row, tile, day-head, search, chip and sheet recipes live in components.css. ---------- */
+
+/* Header subtitle: two lines on the phone ("523 transacties" / "In +€ … · Uit € …"), one line on desktop. */
+.tx-sub-count, .tx-sub-totals { display: block; }
+.tx-sub-sep { display: none; color: var(--ink-3); }
+.tx-sep { color: var(--ink-3); margin: 0 6px; }
+@media (min-width: 900px) {
+  .tx-sub-count, .tx-sub-totals { display: inline; }
+  .tx-sub-sep { display: inline; }
+}
+
+/* Search capsule + round filter button, segmented Alles / In / Uit (one row on desktop) */
+.tx-controls { display: flex; flex-direction: column; gap: 12px; margin-top: 2px; }
+.tx-seg { width: 100%; }
+.search .search-clear {
+  all: unset; position: relative; flex: none; box-sizing: border-box; width: 20px; height: 20px; margin-right: -6px;
+  border-radius: 50%; display: grid; place-items: center; background: var(--ink-3); color: var(--surface); cursor: pointer;
+}
+.search .search-clear svg { width: 12px; height: 12px; stroke-width: 2.8; color: var(--surface); }
+.search .search-clear::after { content: ''; position: absolute; inset: -12px; }
+.search .search-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.filter-count {
+  position: absolute; top: 1px; right: 0; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 9px;
+  background: var(--accent); color: var(--surface); font: 600 11px/17px var(--font); text-align: center; font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+@media (min-width: 900px) {
+  .tx-controls { flex-direction: row; align-items: center; }
+  .tx-controls .search-row { flex: 1 1 auto; min-width: 0; }
+  .tx-seg { flex: 0 0 252px; width: 252px; }
+}
+
+/* Active filters: removable chips under the search (carets only on chips that open something) */
+/* They wrap instead of scrolling sideways, so no filter hides off-screen; long names end in an ellipsis. */
+.chips.tx-chips { flex-wrap: wrap; overflow: visible; margin: 12px 0 0; padding: 0; }
+.tx-chips .chip { max-width: 100%; }
+.tx-chips .chip-main { min-width: 0; gap: 6px; }
+.tx-chips .chip-main > span { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.tx-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tx-chips .tile-xs { flex: none; width: 22px; height: 22px; border-radius: 7px; font-size: 13px; margin-left: -6px; }
+.tx-chips .chip-caret { flex: none; width: 14px; height: 14px; margin-left: -2px; }
+.tx-chips .chips-clear { min-height: 36px; font: var(--t-footnote); font-weight: 600; }
+
+/* Review row: one quiet line with a button ("46 zonder categorie · Bekijken") */
+.tx-review { margin-top: 16px; min-height: 56px; padding-top: 9px; padding-bottom: 9px; padding-right: 12px; }
+.tx-review .row-title { font-weight: 600; }
+.tx-review .btn-sm { padding: 0 13px; }
+
+/* Day sections: header outside the card, rows in one grouped card (not sticky: the header scrolls away) */
+.tx-groups { display: flex; flex-direction: column; }
+.tx-groups .day-head { margin: 26px 16px 8px 4px; }
+.tx-list-wrap > .tx-groups > .tx-day:first-child .day-head { margin-top: 22px; }
+.tx-skel { margin-top: 26px; }
+.trow .row-meta { min-width: 0; }
+/* Meta line of a transaction row, always one line: the category (ellipsis only when it alone is too long), then
+   the date and the account as whole tokens. A token that does not fit wraps to a second line that is clipped, so
+   the line never ends in a dangling "· …". Height = the footnote line. */
+.tx-meta { display: flex; flex-wrap: wrap; height: 1.0588rem; height: 1lh; overflow: hidden; }
+.tx-meta-main { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-meta-opt { flex: none; white-space: pre; }
+.row-amt.amt-transfer { color: var(--ink-2); }
+.trow .row-note .amt { color: inherit; }
+/* Infinite list: a quiet loading line under the last day */
+.list-more { display: flex; justify-content: center; align-items: center; min-height: 44px; margin-top: 18px; }
+.list-more-line { display: inline-flex; align-items: center; gap: 8px; font: var(--t-footnote); color: var(--ink-3); }
+.list-more-line .spinner { opacity: 0.6; border-width: 1.75px; }
+.list-end { text-align: center; font: var(--t-footnote); color: var(--ink-3); margin: 22px 0 0; }
+
+/* Transaction lists in other views (account, rule test, budget category): rows with inset hairlines */
+.tx-list { display: flex; flex-direction: column; }
+.tx-list > .row + .row::before { content: ''; position: absolute; top: 0; left: var(--row-inset, 64px); right: 0; height: 0.5px; background: var(--hair); }
+.tx-list-static .row { cursor: default; }
+
+/* ---------- pages pushed inside a sheet (PageHead): own sticky header, the sheet's header hides ---------- */
+dialog.sheet:has(> .sheet-panel > .sheet-body > .txpage > .pg-head) > .sheet-panel > .sheet-head { display: none; }
+@media (max-width: 899px) {
+  dialog.sheet:has(> .sheet-panel > .sheet-body > .txpage > .pg-large) { top: calc(var(--safe-t) + 10px); }
+  dialog.sheet:has(> .sheet-panel > .sheet-body > .txpage > .pg-large) > .sheet-panel { height: 100%; max-height: none; }
+}
+.txpage { display: flex; flex-direction: column; min-height: 100%; }
+.pg-head {
+  /* top = minus the sheet body's top padding: browsers inset the sticky area by the scroller's padding, and the
+     header already sits in that padding (margin-top -4px), so top: 0 would overlap the first card by 4px. */
+  position: sticky; top: -4px; z-index: 6;
+  display: grid; grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(44px, 1fr); align-items: center; gap: 8px;
+  min-height: 52px; margin: -4px -16px 0; padding: 6px 16px 10px; background: var(--surface);
+}
+.pg-head > :first-child { justify-self: start; }
+.pg-head > :last-child { justify-self: end; }
+.pg-title { font: var(--t-headline); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+.pg-title:focus { outline: none; }
+@media (min-width: 900px) {
+  .pg-head { margin: -4px -24px 0; padding: 14px 16px 8px; }
+}
+
+/* ---------- category picker (pushed page; DESIGN: names wrap, never ellipsis) ---------- */
+.cpick { display: flex; flex-direction: column; flex: 1 1 auto; }
+.cpick-search { flex: none; margin-top: 2px; }
+.cpick-list { display: flex; flex-direction: column; }
+.cpick-list > .cpick-card:first-child { margin-top: 14px; }
+.cpick .list-head { margin: 22px 16px 8px 4px; }
+button.row.cpick-row { min-height: 52px; padding: 8px 16px; }
+.cpick-row .row-title { overflow-wrap: anywhere; }
+.cpick-trail { display: flex; align-items: center; gap: 8px; }
+.cpick-check { width: 20px; height: 20px; color: var(--accent); opacity: 0; }
+.cpick-row.is-on .cpick-check { opacity: 1; }
+.cpick-row.is-on .row-title { font-weight: 600; }
+.cpick-loading { display: flex; align-items: center; gap: 8px; color: var(--ink-2); padding: 20px 4px; font: var(--t-subhead); }
+/* learn switches stick to the bottom of the sheet while the list scrolls. The sheet body drops its bottom padding
+   while they are shown (the sticky area is inset by it, so rows would show below them); the foot pads itself. */
+dialog.sheet .sheet-body:has(.cpick-foot) { padding-bottom: 0; }
+.cpick-foot {
+  position: sticky; bottom: 0; z-index: 5; margin: 16px -16px 0; padding: 10px 16px max(14px, calc(var(--safe-b) - 6px));
+  background: var(--surface); box-shadow: 0 -0.5px 0 var(--hair);
+}
+.cpick-foot .lrow { min-height: 56px; }
+@media (min-width: 900px) { .cpick-foot { margin: 16px -24px 0; padding: 12px 24px 16px; } }
+
+/* ---------- transaction sheet (mockup transactie.html) ---------- */
+.txd { display: flex; flex-direction: column; }
+.txd-hero { padding-top: 2px; }
+.txd-hero .hero-num { margin-top: 2px; }
+.hero-num.txd-pos { color: var(--pos); --hero-sub: var(--pos); }
+.txd-status { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 6px 0 0; font: var(--t-footnote); color: var(--ink-2); }
+.txd-saving { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3); }
+.txd-actions { margin-top: 20px; }
+.lrow-value.txd-cat, .lrow-value.tx-fval { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 62%; white-space: normal; text-align: right; color: var(--ink); }
+.lrow-value.tx-fval { color: var(--ink-2); }
+.tile.tile-xs { width: 24px; height: 24px; border-radius: 7px; font-size: 14px; }
+.tile.tile-xs.tile-initial { font-size: 11px; }
+.lrow.is-disabled, button.lrow:disabled { opacity: 0.45; cursor: default; }
+.txd-note { min-height: 52px; padding-top: 11px; padding-bottom: 11px; }
+.txd-note-input {
+  all: unset; box-sizing: border-box; display: block; flex: 1; min-width: 0; min-height: 22px;
+  font: var(--t-body); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; resize: none; overflow: hidden;
+}
+.txd-note-input::placeholder { color: var(--ink-2); opacity: 1; }
+.txd-note:focus-within::after { content: ''; position: absolute; left: 58px; right: 16px; bottom: 7px; height: 1.5px; border-radius: 1px; background: var(--accent); }
+.txd .list-foot { margin-bottom: 0; }
+.split-parts { margin-top: 0; }
+.txd-tech { margin-top: 22px; }
+.txd-tech > summary { list-style: none; cursor: pointer; }
+.txd-tech > summary::-webkit-details-marker { display: none; }
+.txd-tech > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 16px; }
+.txd-tech-chev { margin-left: auto; transition: transform 0.2s; }
+.txd-tech[open] .txd-tech-chev { transform: rotate(180deg); }
+.txd-tech-body { padding: 2px 16px 12px; }
+.txd-name { margin: 4px 0 6px; }
+.txd-tech .kv-row { font: var(--t-footnote); }
+
+/* ---------- filter sheet ---------- */
+.tx-filter-main { display: flex; flex-direction: column; }
+.tx-filter-main > .list-head:first-child { margin-top: 4px; }
+.lrow.sel:not(:has(.sel-sub)) { min-height: 52px; }
+button.lrow.sel { gap: 14px; }
+.card.tx-range { padding: 0; }
+.tx-range-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 6px 10px 6px 16px; font: var(--t-body); }
+.tx-range-row + .tx-range-row::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 0.5px; background: var(--hair); }
+.tx-range-row .input { width: auto; min-height: 38px; padding: 6px 14px; border-radius: 19px; font-size: 0.9412rem; }
+.tx-range-err { margin-top: 8px; }
+
+/* ---------- legacy pickers and key/value lists still used by other views (budget, data, bank) ---------- */
+.catpicker { display: flex; flex-direction: column; gap: 8px; }
+.catpicker-loading { display: flex; align-items: center; gap: 8px; color: var(--ink-2); padding: 16px 4px; }
+.catpicker-list { display: flex; flex-direction: column; }
+
+.kv { margin: 0; }
+.kv-row { display: grid; grid-template-columns: minmax(110px, 38%) 1fr; gap: 12px; padding: 9px 0; border-bottom: 0.5px solid var(--hair); font-size: 14px; }
+.kv-row:last-child { border-bottom: 0; }
+.kv-row dt { color: var(--ink-2); }
+.kv-row dd { margin: 0; overflow-wrap: anywhere; }
+.kv-compact .kv-row { padding: 7px 0; }

@@ -9,6 +9,7 @@ import { Button, EmptyState, ErrorState, Sheet, SkeletonRows } from '../ui.tsx';
 import { budgetChanged } from './actions.ts';
 import { describeTarget } from './logic.ts';
 import { useSuggestions } from './useBudget.ts';
+import { AmtText } from './parts.tsx';
 
 export function SuggestionsSheet(props: { open: boolean; onClose: () => void }): JSX.Element {
   return (
@@ -67,8 +68,8 @@ function SuggestionsBody(props: { onClose: () => void }): JSX.Element {
               <input type="checkbox" class="sugg-check" checked={!off.has(s.categoryId)} onChange={() => toggle(s.categoryId)} />
               <span class="grow">
                 <span class="block sugg-name">{s.categoryName}</span>
-                <span class="block small">{describeTarget(s.suggested)}</span>
-                <small class="hint">{s.reason}</small>
+                <span class="block small"><AmtText text={describeTarget(s.suggested)} /></span>
+                <small class="hint"><AmtText text={s.reason} /></small>
               </span>
             </label>
           </li>

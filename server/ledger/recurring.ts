@@ -107,6 +107,8 @@ export function detectRecurring(db: Db, today: string): RecurringItem[] {
       categoryName: g.categoryName,
       cadence: spec.cadence,
       averageCents: Math.round(mean(amounts)),
+      // The amount every screen shows for one charge: the mean lags behind after a price change.
+      currentCents: Math.round(current),
       lastDate: last.date,
       nextExpectedDate: nextDate(last.date, spec),
       occurrences: occ.length,

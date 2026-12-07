@@ -1,0 +1,323 @@
+/* ---------- shell: glass chrome, large titles, tab bar, desktop sidebar (DESIGN §5, §8; kit.css §4–7, §26) ----------
+   Phone: transparent top bar. The toolbar capsule (glass) and the back link float in the nav row; the large title
+   block scrolls with the page; after 24px (html.is-scrolled) a gradient-only scroll edge and a centred inline title
+   fade in. Bottom: floating glass capsule tab bar with a sliding lens over a gradient fade.
+   Desktop (≥ 900px): floating inset graphite sidebar, left-aligned content column, sticky page toolbar
+   (title left, actions right). Glass budget: 2 persistent layers (tab bar + toolbar capsule) + 1 temporary. */
+
+.shell { min-height: 100dvh; }
+
+/* ---------- glass material (navigation layer only) ---------- */
+.glass {
+  isolation: isolate;
+  color: var(--ink);
+  background: var(--surface-2);                       /* fallback first */
+  box-shadow: inset 0 1px 0 var(--glass-rim-top), inset 0 0 0 0.5px var(--glass-rim), inset 0 -1px 0 var(--glass-edge), var(--glass-shadow);
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .glass {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+  }
+  html[data-glass="getint"] .glass { background: var(--glass-bg-tinted); }
+}
+/* 1px specular gradient ring (both mask-composite spellings) */
+.glass::before {
+  content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: var(--glass-ring);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+html[data-glass="uit"] .glass { background: var(--surface-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-glass="uit"] .glass::before { display: none; }
+/* html[data-glass] keeps these above the "getint" rule (0,2,1), so the glass is solid in every Glas mode. */
+@media (prefers-reduced-transparency: reduce) {
+  html[data-glass] .glass, .glass { background: var(--surface-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glass::before { display: none; }
+}
+@media (prefers-contrast: more) {
+  html[data-glass] .glass, .glass {
+    background: var(--surface-2); -webkit-backdrop-filter: none; backdrop-filter: none;
+    box-shadow: 0 0 0 1px var(--hair-strong), var(--glass-shadow);
+  }
+  .glass::before { display: none; }
+}
+
+/* ---------- content column ---------- */
+.main-col { min-width: 0; }
+.content {
+  padding: calc(var(--safe-t) + 44px) calc(var(--gutter) + var(--safe-r)) calc(var(--tabbar-space) + 32px) calc(var(--gutter) + var(--safe-l));
+  outline: none;
+}
+.page { max-width: 760px; margin: 0 auto; }
+.page-wide { max-width: var(--content-max); }
+
+/* ---------- page header: large title block (phone) / page toolbar (desktop) ---------- */
+.page-head { position: relative; margin: 0 0 14px; }
+.ph-titles { min-width: 0; padding-right: 4px; }
+.title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 2.4118rem; }
+.large-title {
+  font: var(--t-large); letter-spacing: -0.01em; min-width: 0;
+  display: flex; align-items: center; gap: 4px; overflow-wrap: anywhere;
+}
+/* A title that opens a menu (e.g. the month on Budget): <button class="title-btn">November<span class="title-chev">…</span></button> */
+.title-btn {
+  all: unset; position: relative; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; min-width: 0;
+  border-radius: 10px;
+}
+.title-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.title-chev { color: var(--ink-3); display: inline-grid; place-items: center; margin-top: 3px; flex: none; }
+.title-chev svg { width: 22px; height: 22px; stroke-width: 2.2; }
+.title-acc { flex: none; display: flex; align-items: center; gap: 8px; }
+.subtitle { font: var(--t-subhead); color: var(--ink-2); margin: 1px 0 0; }
+.subtitle + .subtitle { margin-top: 0; }
+
+/* Month steppers (sunken, never glass) */
+.steppers { display: flex; gap: 8px; flex: none; }
+.stepper {
+  all: unset; position: relative; box-sizing: border-box; width: 36px; height: 36px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--sunken); color: var(--ink-2); cursor: pointer;
+}
+.stepper svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.stepper[aria-disabled="true"], .stepper:disabled { opacity: 0.38; cursor: default; }
+.stepper:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stepper::after { content: ''; position: absolute; inset: -4px; }
+/* Period chip: paper control as a title row's trailing accessory (Rapporten). Never glass. */
+.period-chip {
+  all: unset; position: relative; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 3px;
+  height: 32px; padding: 0 9px 0 13px; margin-top: 3px; border-radius: 16px; background: var(--sunken);
+  font: 500 0.8824rem/1 var(--font); color: var(--ink); cursor: pointer; white-space: nowrap;
+}
+.period-chip svg { width: 15px; height: 15px; stroke-width: 2.2; color: var(--ink-3); }
+.period-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.period-chip::after { content: ''; position: absolute; inset: -6px -2px; }
+
+/* ---------- toolbar capsule (glass): privacy eye + page actions/menu ---------- */
+.toolcap {
+  position: fixed; z-index: 50; top: calc(var(--safe-t) + 2px); right: calc(var(--gutter) + var(--safe-r));
+  height: 44px; border-radius: 22px; padding: 2px; display: flex; align-items: center;
+}
+.tb-btn {
+  all: unset; position: relative; z-index: 2; box-sizing: border-box; width: 42px; height: 40px;
+  display: grid; place-items: center; border-radius: 20px; cursor: pointer; color: var(--ink);
+}
+.tb-btn svg { width: 22px; height: 22px; }
+.tb-btn::after { content: ''; position: absolute; inset: -2px -1px; }   /* 44×44 hit area */
+.tb-btn:active { background: var(--glass-press); }
+.tb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tb-btn[aria-pressed="true"] { color: var(--accent); }
+.tb-btn[aria-disabled="true"], .tb-btn:disabled { color: var(--ink-3); opacity: 0.55; cursor: default; }
+.tb-sep { width: 0.5px; align-self: stretch; margin: 12px 0; background: var(--hair-strong); position: relative; z-index: 2; flex: none; }
+.ph-desk-actions { display: none; }
+
+/* Back link on pushed pages: plain accent text in the nav row (never glass). */
+.nav-back {
+  position: fixed; z-index: 50; top: calc(var(--safe-t) + 2px); left: calc(6px + var(--safe-l));
+  height: 44px; display: flex; align-items: center; padding: 0 10px 0 0; max-width: 40vw;
+  color: var(--accent); font: var(--t-body); text-decoration: none; white-space: nowrap;
+}
+.nav-back svg { width: 28px; height: 28px; stroke-width: 2.1; margin-right: -2px; flex: none; }
+.nav-back span { overflow: hidden; text-overflow: ellipsis; transition: opacity 0.2s; }
+/* A long inline title would touch the label: keep only the chevron while it shows (app.tsx TopEdges). */
+html.is-scrolled.nav-tight .nav-back span { opacity: 0; }
+.nav-back:active { opacity: 0.55; }
+.nav-back:focus-visible { outline-offset: -2px; border-radius: 12px; }
+/* Always-on short edge on pushed pages: hides the large title while it slides under the back link (first 24px). */
+.nav-edge {
+  position: fixed; z-index: 39; top: 0; left: 0; right: 0; height: calc(var(--safe-t) + 52px); pointer-events: none;
+  background: var(--bg);
+  background: linear-gradient(to bottom, var(--bg) calc(var(--safe-t) + 40px), color-mix(in srgb, var(--bg) 0%, transparent) calc(var(--safe-t) + 52px));
+}
+
+/* Gradient-only scroll edge + centred inline title, after 24px of scroll */
+.scroll-edge {
+  position: fixed; z-index: 40; top: 0; left: 0; right: 0; height: calc(var(--safe-t) + 86px); pointer-events: none;
+  opacity: 0; transition: opacity 0.2s;
+  background: linear-gradient(to bottom, var(--bg) 0, var(--bg) calc(var(--safe-t) + 46px), rgba(243, 241, 236, 0) calc(var(--safe-t) + 86px));
+  background: linear-gradient(to bottom, var(--bg) 0, var(--bg) calc(var(--safe-t) + 46px),
+    color-mix(in srgb, var(--bg) 82%, transparent) calc(var(--safe-t) + 56px),
+    color-mix(in srgb, var(--bg) 50%, transparent) calc(var(--safe-t) + 66px),
+    color-mix(in srgb, var(--bg) 18%, transparent) calc(var(--safe-t) + 76px), transparent calc(var(--safe-t) + 86px));
+}
+.topbar-title {
+  position: fixed; z-index: 45; top: calc(var(--safe-t) + 2px); height: 44px;
+  left: calc(var(--title-inset, 112px) + var(--safe-l)); right: calc(var(--title-inset, 112px) + var(--safe-r));
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none;
+  opacity: 0; transform: translateY(4px); transition: opacity 0.2s, transform 0.2s;
+}
+.topbar-title b { font: var(--t-headline); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar-title small { font: 400 13px/16px var(--font); color: var(--ink-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.is-scrolled .scroll-edge, html.is-scrolled .topbar-title { opacity: 1; transform: none; }
+
+/* ---------- floating tab bar + lens ---------- */
+.tabbar {
+  position: fixed; z-index: 50;
+  left: max(calc(var(--tabbar-side) + var(--safe-l)), calc(50% - 220px));
+  right: max(calc(var(--tabbar-side) + var(--safe-r)), calc(50% - 220px));
+  bottom: var(--tabbar-b); height: var(--tabbar-h); border-radius: 31px; padding: 4px;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  transition: opacity 0.25s ease;
+}
+.tab-lens {
+  position: absolute; z-index: 1; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 5);
+  border-radius: 27px; background: var(--glass-press);
+  transform: translateX(calc(var(--tab, 0) * 100%));
+  transition: transform 450ms var(--ease-spring);
+}
+.tab {
+  position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-width: 0; border-radius: 27px; text-decoration: none;
+  font: 600 10px/12px var(--font); letter-spacing: 0.1px;
+  color: var(--ink); color: color-mix(in srgb, var(--ink) 85%, transparent);
+}
+.tab svg { width: 26px; height: 26px; }
+.tab span { white-space: nowrap; }
+.tab[aria-current="page"] { color: var(--accent); }
+.tab:active svg { transform: scale(0.94); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.bottom-fade {
+  position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; height: calc(var(--tabbar-space) + 44px); pointer-events: none;
+  background: linear-gradient(to top, var(--bg) 0, rgba(243, 241, 236, 0) 100%);
+  background: linear-gradient(to top, color-mix(in srgb, var(--bg) 94%, transparent) 0,
+    color-mix(in srgb, var(--bg) 86%, transparent) calc(var(--tabbar-b) + 28px),
+    color-mix(in srgb, var(--bg) 45%, transparent) var(--tabbar-space), transparent 100%);
+  transition: opacity 0.25s ease;
+}
+/* A sheet covers the tab bar: no glass under the scrim (glass budget 2 + 1). */
+html.modal-open .tabbar, html.modal-open .bottom-fade { opacity: 0; pointer-events: none; }
+
+/* ---------- offline banner ---------- */
+.offline-banner {
+  display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%;
+  margin: 0 0 12px; padding: 7px 14px 7px 11px; border-radius: 16px;
+  font: 500 0.7647rem/1.0588rem var(--font); background: var(--warn-soft); color: var(--warn);
+}
+.offline-banner svg { flex: none; }
+
+/* ---------- desktop sidebar (hidden on phones) ---------- */
+.sidebar { display: none; }
+
+@media (min-width: 900px) {
+  .tabbar, .bottom-fade, .scroll-edge, .topbar-title, .nav-edge { display: none; }
+
+  /* Safe areas: a large iPhone in landscape is ≥ 900px wide and gets this shell with a ~60px sensor inset on one
+     side and the home indicator below; an iPad has a status bar. env() is 0 in desktop browsers. */
+  .content {
+    padding: 0 calc(var(--desk-pad-x) + var(--safe-r)) calc(56px + var(--safe-b))
+      calc(var(--safe-l) + var(--sidebar-inset) + var(--sidebar-w) + var(--desk-pad-x));
+    max-width: calc(var(--safe-l) + var(--sidebar-inset) + var(--sidebar-w) + 2 * var(--desk-pad-x) + var(--content-max) + var(--safe-r));
+  }
+  .page { margin: 0; }
+  .page-wide { max-width: none; }
+
+  /* page toolbar: sticky, title left, actions right */
+  .page-head {
+    position: sticky; top: 0; z-index: 30; height: var(--topbar-h); margin: 0;
+    display: flex; align-items: center; gap: 20px; background: var(--bg);
+  }
+  .page-head::after {
+    content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 28px; pointer-events: none; opacity: 0; transition: opacity 0.2s;
+    background: linear-gradient(to bottom, var(--bg), rgba(243, 241, 236, 0));
+    background: linear-gradient(to bottom, var(--bg), color-mix(in srgb, var(--bg) 55%, transparent) 45%, transparent);
+  }
+  html.is-scrolled .page-head::after { opacity: 1; }
+  .ph-titles { flex: 1 1 auto; }
+  .title-row { min-height: 34px; justify-content: flex-start; gap: 14px; }
+  .large-title { font: 700 28px/34px var(--font); letter-spacing: -0.012em; white-space: nowrap; overflow-wrap: normal; }
+  .title-chev svg { width: 20px; height: 20px; }
+  .subtitle { font: 400 14px/19px var(--font); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ph-actions { display: flex; align-items: center; gap: 10px; flex: none; }
+  .ph-desk-actions { display: flex; align-items: center; gap: 10px; }
+  .toolcap { position: relative; top: auto; right: auto; z-index: 1; height: 40px; border-radius: 20px; }
+  .toolcap .tb-btn { width: 40px; height: 36px; border-radius: 18px; }
+  .toolcap .tb-btn svg { width: 20px; height: 20px; }
+  .toolcap .tb-sep { margin: 11px 2px; }
+  .toolcap .tb-btn:hover { background: var(--glass-press); }
+
+  /* back: round sunken chevron before the title */
+  .nav-back {
+    position: static; flex: none; width: 36px; height: 36px; padding: 0; border-radius: 50%; justify-content: center;
+    background: var(--sunken); color: var(--ink-2); max-width: none;
+  }
+  .nav-back svg { width: 22px; height: 22px; margin: 0; }
+  .nav-back span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .nav-back:hover { color: var(--ink); }
+
+  /* floating inset graphite sidebar */
+  .sidebar {
+    position: fixed; z-index: 60; width: var(--sidebar-w);
+    top: max(var(--sidebar-inset), var(--safe-t)); bottom: max(var(--sidebar-inset), var(--safe-b));
+    left: calc(var(--sidebar-inset) + var(--safe-l));
+    display: flex; flex-direction: column; padding: 16px 10px 10px; border-radius: 22px; overflow-y: auto; scrollbar-width: none;
+    color: var(--on-gr); background: linear-gradient(180deg, var(--gr-top), var(--gr)); box-shadow: var(--gr-rim), var(--gr-shadow);
+  }
+  .sidebar::-webkit-scrollbar { display: none; }
+  .sb-brand { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 8px; margin-bottom: 16px; color: var(--on-gr); text-decoration: none; flex: none; }
+  .sb-mark {
+    width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex: none;
+    background: var(--cream); color: var(--on-cream); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 2px 6px -2px rgba(0, 0, 0, 0.45);
+  }
+  .sb-mark svg { width: 19px; height: 19px; stroke-width: 2.1; }
+  .sb-name { font: 700 17px/22px var(--font); letter-spacing: -0.01em; }
+  .sb-nav { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .sb-item {
+    position: relative; display: flex; align-items: center; gap: 11px; height: 38px; padding: 0 10px; border-radius: 12px;
+    font: 500 15px/20px var(--font); color: var(--on-gr-2); text-decoration: none;
+  }
+  .sb-item svg { width: 20px; height: 20px; color: var(--on-gr-3); flex: none; }
+  .sb-item:hover { background: rgba(255, 255, 255, 0.05); }
+  .sb-item[aria-current="page"] { background: rgba(255, 255, 255, 0.10); color: var(--on-gr); box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.07); }
+  .sb-item[aria-current="page"] svg { color: var(--on-gr); }
+  .sb-item:focus-visible { outline: 2px solid var(--on-gr-2); outline-offset: -2px; }
+  .sb-head { font: 600 13px/18px var(--font); color: var(--on-gr-3); padding: 0 10px; margin: 24px 0 6px; letter-spacing: 0; }
+  .sb-foot { margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 2px 0 10px; border-top: 0.5px solid var(--gr-hair); flex: none; }
+  .sb-spacer { margin-top: auto; }
+  .sb-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #7FC29E; box-shadow: 0 0 0 3px rgba(127, 194, 158, 0.18); }
+  .sb-dot.is-warn { background: #E2B068; box-shadow: 0 0 0 3px rgba(226, 176, 104, 0.18); }
+  .sb-sync { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+  .sb-sync b { font: 500 13px/18px var(--font); color: var(--on-gr); }
+  .sb-sync small { font: 400 12px/16px var(--font); color: var(--on-gr-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sb-btn {
+    all: unset; position: relative; box-sizing: border-box; width: 32px; height: 32px; border-radius: 16px;
+    display: grid; place-items: center; flex: none; color: var(--on-gr-2); cursor: pointer;
+  }
+  .sb-btn svg { width: 18px; height: 18px; }
+  .sb-btn:hover { background: rgba(255, 255, 255, 0.08); }
+  .sb-btn:focus-visible { outline: 2px solid var(--on-gr-2); outline-offset: 0; }
+  .sb-btn.is-busy svg { animation: spin 0.9s linear infinite; }
+
+  .offline-banner { margin: 0 0 12px; }
+}
+
+/* Month switcher (desktop page toolbar): sunken capsule, never glass.
+   <div class="mswitch"><button class="ms-btn">‹</button><button class="ms-now">Deze maand</button><button class="ms-btn">›</button></div> */
+.mswitch { display: flex; align-items: center; height: 36px; padding: 0 2px; border-radius: 18px; background: var(--sunken); }
+.ms-btn, .ms-now {
+  all: unset; position: relative; box-sizing: border-box; height: 32px; border-radius: 16px;
+  display: grid; place-items: center; color: var(--ink-2); cursor: pointer;
+}
+.ms-btn { width: 32px; }
+.ms-btn svg { width: 18px; height: 18px; stroke-width: 2.2; }
+.ms-btn:hover, .ms-now:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.ms-btn:disabled, .ms-btn[aria-disabled="true"] { opacity: 0.38; cursor: default; }
+.ms-now { padding: 0 8px; font: 600 14px/1 var(--font); color: var(--ink); }
+.ms-btn:focus-visible, .ms-now:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; }
+
+/* Desktop shell on a touch screen (iPad, large iPhone in landscape): 44px targets (DESIGN §4). */
+@media (min-width: 900px) and (pointer: coarse) {
+  .toolcap { height: 44px; border-radius: 22px; }
+  .toolcap .tb-btn { width: 42px; height: 40px; border-radius: 20px; }
+  .toolcap .tb-sep { margin: 12px 0; }
+  .nav-back { position: relative; }
+  .nav-back::after, .sb-btn::after { content: ''; position: absolute; inset: -6px; }
+  .nav-back::after { inset: -4px; }
+  .sb-item { height: 44px; }
+  .mswitch { height: 44px; border-radius: 22px; }
+  .ms-btn, .ms-now { height: 40px; border-radius: 20px; }
+  .ms-btn { width: 40px; }
+  .ms-btn::after, .ms-now::after { content: ''; position: absolute; inset: -2px 0; }
+  .ms-btn::after { inset: -2px; }
+}

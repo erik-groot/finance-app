@@ -38,16 +38,49 @@ test('netWorthSeries: totals, assets, liabilities, byType and byAccount', () => 
   assert.deepEqual(r.accounts.map((a) => a.id), [checking, savings, card, inv]);
   assert.deepEqual(r.points.map((p) => p.date), ['2026-10-31', '2026-11-30']);
 
+  // Each account's own first data point (investment: its first snapshot).
+  assert.deepEqual(r.accounts.map((a) => a.firstDate), ['2026-10-31', '2026-10-31', '2026-11-05', '2026-11-15']);
+
+  // The portfolio's first snapshot (15 November) is carried backwards: it is not yet tracked in October, and
+  // counting it as 0 there would turn the start of tracking into growth.
   const [oct, nov] = r.points;
-  assert.equal(oct.totalCents, 1_200_000);
+  assert.equal(oct.totalCents, 1_700_000);
   assert.equal(oct.liabilitiesCents, 0);
-  assert.deepEqual(oct.byType, { checking: 200_000, savings: 1_000_000, credit_card: 0, investment: 0 });
+  assert.deepEqual(oct.byType, { checking: 200_000, savings: 1_000_000, credit_card: 0, investment: 500_000 });
 
   assert.equal(nov.assetsCents, 150_000 + 1_000_000 + 500_000);
   assert.equal(nov.liabilitiesCents, -30_000);
   assert.equal(nov.totalCents, nov.assetsCents + nov.liabilitiesCents);
   assert.deepEqual(nov.byType, { checking: 150_000, savings: 1_000_000, credit_card: -30_000, investment: 500_000 });
   assert.deepEqual(nov.byAccount, { [checking]: 150_000, [savings]: 1_000_000, [card]: -30_000, [inv]: 500_000 });
+});
+
+test('an investment account counts at its first snapshot before that snapshot; a 0 snapshot marks a real start', () => {
+  const db = testDb();
+  const checking = addAccount(db, { name: 'Betaal', iban: 'NL00RABO0123456789' });
+  const inv = addAccount(db, { name: 'Beleggen', type: 'investment', portfolioNumber: '42' });
+  addSnapshot(db, checking, '2025-06-01', 100_000, 'bank');
+  addSnapshot(db, inv, '2026-01-01', 2_000_000, 'manual');
+  addSnapshot(db, inv, '2026-01-01', 1_999_999, 'computed'); // same date: manual wins
+  addSnapshot(db, inv, '2026-02-01', 2_100_000, 'manual');
+
+  const r = netWorthSeries(db, '2025-12-31', '2026-02-28', 'month');
+  assert.deepEqual(r.points.map((p) => p.date), ['2025-12-31', '2026-01-31', '2026-02-28']);
+  assert.deepEqual(r.points.map((p) => p.byAccount[String(inv)]), [2_000_000, 2_000_000, 2_100_000]);
+  // The change over the period is the portfolio's own growth, not its whole value.
+  assert.equal(r.points.at(-1)!.totalCents - r.points[0].totalCents, 100_000);
+  assert.equal(r.accounts.find((a) => a.id === inv)!.firstDate, '2026-01-01');
+
+  // A portfolio that really started: a snapshot of 0 on the day before keeps the earlier dates at 0.
+  addSnapshot(db, inv, '2025-12-31', 0, 'manual');
+  const started = netWorthSeries(db, '2025-11-30', '2026-01-31', 'month');
+  assert.deepEqual(started.points.map((p) => p.byAccount[String(inv)]), [0, 0, 2_000_000]);
+
+  // An investment account without snapshots stays at 0 and has no first date.
+  const empty = addAccount(db, { name: 'Leeg', type: 'investment', portfolioNumber: '43' });
+  const e = netWorthSeries(db, '2026-01-31', '2026-01-31', 'day');
+  assert.equal(e.points[0].byAccount[String(empty)], 0);
+  assert.equal(e.accounts.find((a) => a.id === empty)!.firstDate, null);
 });
 
 test('an overdrawn checking account counts as a liability', () => {

@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Overzicht · Papier &amp; Inkt</title>
+<style>
+/* ── Papier & Inkt tokens ───────────────────────────────────────────── */
+:root {
+  --bg: #F4F2EE;            /* warm paper canvas */
+  --surface: #FCFBF9;       /* near-white opaque paper card */
+  --sunken: #ECE9E3;        /* tracks, segmented control */
+  --tile: #EFECE6;          /* neutral emoji / icon tile */
+  --hairline: rgba(38,32,24,.10);
+  --hairline-2: rgba(38,32,24,.16);
+  --text-1: #262523;        /* warm graphite */
+  --text-2: #6A665F;
+  --text-3: #858079;
+  --accent: #3E5C86;        /* ink-blue: selection, links, focus only */
+  --accent-soft: rgba(62,92,134,.12);
+  --chart-fill: rgba(62,92,134,.14);
+  --ink: #262523;           /* primary buttons */
+  --on-ink: #FCFBF9;
+  --pos: #2E7552; --warn: #94600F; --neg: #B23E35;
+  --pos-soft: rgba(46,117,82,.12); --warn-soft: rgba(148,96,15,.12); --neg-soft: rgba(178,62,53,.10);
+  --card-shadow: 0 0 0 .5px rgba(38,32,24,.07), 0 1px 2px rgba(34,30,15,.04);
+  /* glass (navigation layer only) */
+  --glass-bg: rgba(252,251,249,.70);
+  --glass-rim-top: rgba(255,255,255,.95);
+  --glass-rim: rgba(38,32,24,.08);
+  --glass-edge-low: rgba(38,32,24,.05);
+  --glass-shadow: 0 10px 30px -10px rgba(34,30,15,.24), 0 2px 6px rgba(34,30,15,.06);
+  --glass-fill: rgba(38,32,24,.07);
+  --glass-label: #262523;
+
+  --font-ui: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --r-card: 22px;
+  --r-tile: 10px;
+  --gutter: 20px;
+  --seg-on: #FCFBF9;
+  --seg-on-shadow: 0 0 0 .5px rgba(38,32,24,.10), 0 1px 3px rgba(34,30,15,.10);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191817;
+    --surface: #22211F;
+    --sunken: #2B2A27;
+    --tile: #2E2C29;
+    --hairline: rgba(255,245,230,.08);
+    --hairline-2: rgba(255,245,230,.14);
+    --text-1: #EDE9E3;
+    --text-2: #A9A39A;
+    --text-3: #837D75;
+    --accent: #93AEDA;
+    --accent-soft: rgba(147,174,218,.16);
+    --chart-fill: rgba(147,174,218,.16);
+    --ink: #EDE9E3;
+    --on-ink: #191817;
+    --pos: #7FC29E; --warn: #DDAA5E; --neg: #EE8A80;
+    --pos-soft: rgba(127,194,158,.14); --warn-soft: rgba(221,170,94,.15); --neg-soft: rgba(238,138,128,.15);
+    --card-shadow: 0 0 0 .5px rgba(255,245,230,.05);
+    --glass-bg: rgba(48,46,43,.66);
+    --glass-rim-top: rgba(255,245,230,.18);
+    --glass-rim: rgba(255,245,230,.10);
+    --glass-edge-low: rgba(0,0,0,.35);
+    --glass-shadow: 0 12px 30px -10px rgba(0,0,0,.65), 0 2px 6px rgba(0,0,0,.3);
+    --glass-fill: rgba(255,245,230,.10);
+    --glass-label: #EDE9E3;
+    --seg-on: #3D3B37;
+    --seg-on-shadow: 0 0 0 .5px rgba(255,245,230,.08), 0 1px 3px rgba(0,0,0,.35);
+  }
+}
+
+/* ── Base ───────────────────────────────────────────────────────────── */
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0; min-height: 100vh;
+  background: var(--bg); color: var(--text-1);
+  font: 400 17px/22px var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.amt { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; white-space: nowrap; }
+
+/* ── Fake status bar (device chrome) ────────────────────────────────── */
+.statusbar {
+  position: fixed; inset: 0 0 auto 0; height: 54px; z-index: 50;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 2px 0 0; pointer-events: none; color: var(--text-1);
+}
+.statusbar .time { width: 140px; text-align: center; font: 600 17px/22px var(--font-ui); letter-spacing: -.01em; }
+.statusbar .glyphs { width: 140px; display: flex; justify-content: center; align-items: center; gap: 6px; }
+.island { position: absolute; left: 50%; top: 11px; width: 124px; height: 36px; margin-left: -62px; border-radius: 18px; background: #000; }
+
+/* ── Top bar: scroll edge + floating glass buttons ──────────────────── */
+.edge-top {
+  position: fixed; inset: 0 0 auto 0; height: 124px; z-index: 30; pointer-events: none;
+  background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 76%, color-mix(in srgb, var(--bg) 55%, transparent) 89%, transparent 100%);
+  opacity: 0; transition: opacity .2s ease;
+}
+.navbar { position: fixed; top: 54px; left: 0; right: 0; height: 44px; z-index: 40; pointer-events: none; }
+.inline-title {
+  position: absolute; left: 0; right: 0; top: 0; height: 44px;
+  display: flex; align-items: center; justify-content: center;
+  font: 600 17px/22px var(--font-ui); opacity: 0; transform: translateY(4px);
+  transition: opacity .2s ease, transform .2s ease;
+}
+.scrolled .edge-top, .scrolled .inline-title { opacity: 1; transform: none; }
+
+.glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+          backdrop-filter: blur(22px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-rim-top),
+    inset 0 0 0 .5px var(--glass-rim),
+    inset 0 -1px 0 0 var(--glass-edge-low),
+    var(--glass-shadow);
+  color: var(--glass-label);
+}
+.toolbar-group {
+  position: absolute; right: 16px; top: 0; height: 44px;
+  display: flex; border-radius: 22px; pointer-events: auto;
+}
+.toolbar-group button { width: 44px; height: 44px; display: grid; place-items: center; }
+.toolbar-group button + button { margin-left: -4px; }
+.toolbar-group svg.i { width: 22px; height: 22px; }
+
+/* ── Layout ─────────────────────────────────────────────────────────── */
+main { padding: 98px var(--gutter) 128px; }
+.eyebrow { margin: 6px 0 0; font: 600 13px/18px var(--font-ui); color: var(--text-2); letter-spacing: .01em; }
+.large-title { margin: 0 0 18px; font: 700 34px/41px var(--font-ui); letter-spacing: .005em; }
+
+/* Hero: no card, number straight on paper */
+.hero-label { font: 500 15px/20px var(--font-ui); color: var(--text-2); display: flex; align-items: center; gap: 4px; }
+.hero-label svg.i { width: 15px; height: 15px; color: var(--text-3); stroke-width: 2; }
+.hero-amt {
+  display: block; margin-top: 4px;
+  font: 600 50px/54px var(--font-display); letter-spacing: -.025em;
+}
+.hero-amt .cur { font-size: .56em; font-weight: 500; color: var(--text-2); margin-right: .12em; letter-spacing: 0; }
+.hero-amt .cents { font-size: .56em; color: var(--text-2); letter-spacing: -.01em; }
+.hero-delta { margin-top: 6px; font: 400 15px/20px var(--font-ui); color: var(--text-2); display: flex; align-items: center; flex-wrap: wrap; gap: 0 5px; }
+.hero-delta .up { color: var(--pos); font-weight: 600; display: inline-flex; align-items: center; gap: 2px; }
+.hero-delta .up svg.i { width: 15px; height: 15px; stroke-width: 2.2; }
+.hero-delta .dot { color: var(--text-3); }
+
+.chart { display: block; width: 100%; height: auto; margin: 12px 0 0; overflow: visible; }
+.chart .grid { stroke: var(--hairline-2); stroke-width: 1; stroke-dasharray: 1 3; }
+.chart .ylab, .chart .xlab { fill: var(--text-3); font: 500 11px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .end-halo { fill: var(--accent); opacity: .16; }
+.chart .end { fill: var(--accent); stroke: var(--bg); stroke-width: 2.5; }
+.stop-a { stop-color: var(--accent); stop-opacity: .16; }
+.stop-b { stop-color: var(--accent); stop-opacity: 0; }
+
+.seg {
+  margin: 14px 0 0; height: 32px; padding: 2px; border-radius: 16px; background: var(--sunken);
+  display: grid; grid-template-columns: repeat(5, 1fr);
+}
+.seg button { border-radius: 14px; font: 600 13px/28px var(--font-ui); color: var(--text-2); }
+.seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--text-1); box-shadow: var(--seg-on-shadow); }
+
+/* Cards */
+.card { background: var(--surface); border-radius: var(--r-card); box-shadow: var(--card-shadow); }
+.section { margin-top: 30px; }
+.section-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 4px 10px; }
+.section-head h2 { margin: 0; font: 600 20px/25px var(--font-ui); letter-spacing: .005em; }
+.link { color: var(--accent); font: 400 15px/20px var(--font-ui); display: inline-flex; align-items: center; gap: 1px; }
+.link svg.i { width: 15px; height: 15px; stroke-width: 2.1; }
+
+/* Attention row (D1/D2): one compact entry instead of three banners */
+.attention { margin-top: 22px; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 10px 14px 10px 14px; }
+.attention .badge { width: 34px; height: 34px; border-radius: 17px; background: var(--warn-soft); color: var(--warn); display: grid; place-items: center; flex: none; }
+.attention .badge svg.i { width: 19px; height: 19px; }
+.attention .txt { flex: 1; min-width: 0; }
+.attention .t1 { font: 600 15px/20px var(--font-ui); }
+.attention .t2 { font: 400 13px/18px var(--font-ui); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chev { color: var(--text-3); width: 18px !important; height: 18px !important; stroke-width: 2 !important; }
+
+/* Month card */
+.month { padding: 16px 16px 0; }
+.inout { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.kv-label { font: 500 13px/18px var(--font-ui); color: var(--text-2); }
+.kv-val { margin-top: 2px; font: 600 24px/30px var(--font-display); letter-spacing: -.015em; }
+.kv-val.pos { color: var(--pos); }
+.kv-sub { margin-top: 1px; font: 400 13px/18px var(--font-ui); color: var(--text-2); }
+.verdict { margin-top: 14px; padding: 12px 0; border-top: .5px solid var(--hairline-2); display: flex; align-items: center; gap: 8px; font: 400 15px/20px var(--font-ui); color: var(--text-2); }
+.verdict svg.i { width: 18px; height: 18px; color: var(--text-1); stroke-width: 2; }
+.verdict b { color: var(--text-1); font-weight: 600; }
+.mini-head { padding: 12px 0 4px; border-top: .5px solid var(--hairline-2); font: 600 13px/18px var(--font-ui); color: var(--text-2); display: flex; justify-content: space-between; }
+.mini-head span:last-child { font-weight: 400; color: var(--text-3); }
+.rank { display: grid; grid-template-columns: 26px 1fr auto; grid-template-rows: 22px 10px; column-gap: 8px; align-items: center; padding: 6px 0; }
+.rank .emo { grid-row: 1 / span 2; font-size: 18px; line-height: 1; text-align: center; }
+.rank .nm { font: 500 15px/20px var(--font-ui); }
+.rank .v { font: 500 15px/20px var(--font-ui); text-align: right; }
+.rank .bar { grid-column: 2 / span 2; height: 4px; border-radius: 2px; background: var(--sunken); overflow: hidden; align-self: start; margin-top: 3px; }
+.rank .bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); }
+.rank .bar i.r2 { opacity: .62; }
+.rank .bar i.r3 { opacity: .4; }
+.rank:last-of-type { padding-bottom: 12px; }
+.budget-row { margin: 0 -16px; padding: 0 12px 0 16px; min-height: 60px; border-top: .5px solid var(--hairline-2); display: flex; align-items: center; gap: 12px; }
+.budget-row .tile { width: 34px; height: 34px; border-radius: var(--r-tile); background: var(--tile); color: var(--text-2); display: grid; place-items: center; flex: none; }
+.budget-row .tile svg.i { width: 20px; height: 20px; }
+.budget-row .txt { flex: 1; min-width: 0; }
+.budget-row .t1 { font: 500 17px/22px var(--font-ui); }
+.budget-row .t2 { font: 400 13px/18px var(--font-ui); color: var(--text-2); }
+.budget-row .v { font: 600 17px/22px var(--font-ui); }
+
+/* Lists */
+.list .row { display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 9px 14px 9px 14px; position: relative; }
+.list .row + .row::before { content: ""; position: absolute; top: 0; left: 60px; right: 0; border-top: .5px solid var(--hairline-2); }
+.tile { width: 34px; height: 34px; border-radius: var(--r-tile); background: var(--tile); display: grid; place-items: center; flex: none; font-size: 18px; line-height: 1; color: var(--text-2); }
+.tile svg.i { width: 20px; height: 20px; }
+.row .txt { flex: 1; min-width: 0; }
+.row .t1 { font: 500 17px/22px var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .t2 { font: 400 13px/18px var(--font-ui); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px; }
+.row .t2 .mask { letter-spacing: .02em; }
+.row .t2 .est { color: var(--warn); display: inline-flex; align-items: center; gap: 3px; }
+.row .t2 .est svg.i { width: 13px; height: 13px; stroke-width: 2.2; }
+.row .v { font: 500 17px/22px var(--font-ui); text-align: right; }
+.row .v.pos { color: var(--pos); }
+.day { padding: 14px 16px 2px; font: 600 13px/18px var(--font-ui); color: var(--text-2); display: flex; justify-content: space-between; }
+.day span:last-child { font-weight: 400; color: var(--text-3); }
+.day + .row::before { display: none; }
+.list .day:not(:first-child) { margin-top: 4px; border-top: .5px solid var(--hairline-2); }
+
+/* ── Bottom edge + floating capsule tab bar ─────────────────────────── */
+.edge-bottom {
+  position: fixed; inset: auto 0 0 0; height: 118px; z-index: 30; pointer-events: none;
+  background: linear-gradient(to top, color-mix(in srgb, var(--bg) 92%, transparent) 0%, color-mix(in srgb, var(--bg) 60%, transparent) 45%, transparent 100%);
+}
+.tabbar {
+  position: fixed; z-index: 40; left: 21px; right: 21px; bottom: 21px; height: 62px;
+  padding: 2px; border-radius: 31px;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+}
+.tab-lens {
+  position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 5);
+  border-radius: 29px; background: var(--glass-fill);
+  transform: translateX(calc(var(--i, 0) * 100%));
+}
+.tab { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 29px; font: 600 10px/12px var(--font-ui); letter-spacing: .01em; color: var(--glass-label); }
+.tab svg.i { width: 26px; height: 26px; stroke-width: 1.75; }
+.tab[aria-current="page"] { color: var(--accent); }
+.tab[aria-current="page"] svg.i { stroke-width: 2; }
+</style>
+</head>
+<body>
+
+<!-- device chrome -->
+<div class="statusbar" aria-hidden="true">
+  <span class="time">9:41</span>
+  <span class="island"></span>
+  <span class="glyphs">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7.5" width="3.2" height="4.5" rx="1"/><rect x="4.8" y="5.2" width="3.2" height="6.8" rx="1"/><rect x="9.6" y="2.8" width="3.2" height="9.2" rx="1"/><rect x="14.4" y="0" width="3.2" height="12" rx="1"/></svg>
+    <svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M1.3 4.4a10.4 10.4 0 0 1 14.4 0"/><path d="M3.9 7.1a6.6 6.6 0 0 1 9.2 0"/><path d="M6.6 9.8a2.8 2.8 0 0 1 3.8 0"/></svg>
+    <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.8" fill="none" stroke="currentColor" opacity=".38"/><rect x="2.2" y="2.2" width="19.6" height="8.6" rx="2.4" fill="currentColor"/><path d="M25.2 4.6v3.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".38"/></svg>
+  </span>
+</div>
+
+<div class="edge-top" aria-hidden="true"></div>
+<header class="navbar">
+  <div class="inline-title">Overzicht</div>
+  <div class="toolbar-group glass">
+    <button aria-label="Bedragen verbergen"><svg class="i" viewBox="0 0 24 24"><path d="M2.5 12s3.4-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.4 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.9"/></svg></button>
+    <button aria-label="Menu"><svg class="i" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <p class="eyebrow">Woensdag 18 november</p>
+  <h1 class="large-title">Overzicht</h1>
+
+  <!-- Hero: net worth, straight on paper -->
+  <section aria-label="Vermogen">
+    <div class="hero-label">Vermogen <svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></div>
+    <span class="hero-amt amt"><span class="cur">€</span>22.028<span class="cents">,31</span></span>
+    <div class="hero-delta">
+      <span class="up"><svg class="i" viewBox="0 0 24 24"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></svg><span class="amt">+€ 860,23</span></span>
+      <span>in 30 dagen</span>
+      <span class="dot">·</span>
+      <span><span class="amt">+€ 7.135,34</span> dit jaar</span>
+    </div>
+
+    <svg class="chart" viewBox="0 0 350 150" role="img" aria-label="Vermogen afgelopen jaar: van circa 15.000 naar 22.028 euro">
+      <defs>
+        <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" class="stop-a"/>
+          <stop offset="1" class="stop-b"/>
+        </linearGradient>
+      </defs>
+      <line class="grid" x1="0" y1="41.5" x2="314" y2="41.5"/>
+      <line class="grid" x1="0" y1="75.9" x2="314" y2="75.9"/>
+      <line class="grid" x1="0" y1="110.3" x2="314" y2="110.3"/>
+      <text class="ylab amt" x="350" y="45.3" text-anchor="end">€ 20k</text>
+      <text class="ylab amt" x="350" y="79.7" text-anchor="end">€ 15k</text>
+      <text class="ylab amt" x="350" y="114.1" text-anchor="end">€ 10k</text>
+      <path fill="url(#area)" d="M0.9 74.7C2.8 76.0 4.8 76.6 6.8 78.6C8.8 80.5 10.8 89.0 12.8 90.0C14.8 91.0 16.8 91.1 18.8 91.7C20.8 92.2 22.8 93.4 24.8 93.4C26.8 93.4 28.8 72.9 30.8 72.9C32.8 72.9 34.8 74.8 36.8 76.6C38.8 78.5 40.7 86.1 42.7 87.1C44.7 88.1 46.7 88.8 48.7 88.8C50.7 88.8 52.7 67.4 54.7 67.4C56.7 67.4 58.7 69.3 60.7 71.1C62.7 73.0 64.7 81.3 66.7 82.3C68.7 83.3 70.7 84.0 72.7 84.0C74.7 84.0 76.6 61.7 78.6 61.7C80.6 61.7 82.6 64.2 84.6 66.4C86.6 68.6 88.6 76.8 90.6 77.7C92.6 78.7 94.6 79.4 96.6 79.4C98.6 79.4 100.6 57.1 102.6 57.1C104.6 57.1 106.6 59.0 108.6 61.0C110.6 62.9 112.5 72.4 114.5 73.4C116.5 74.4 118.5 74.6 120.5 75.2C122.5 75.8 124.5 77.0 126.5 77.0C128.5 77.0 130.5 56.0 132.5 56.0C134.5 56.0 136.5 58.1 138.5 60.0C140.5 61.9 142.5 69.5 144.5 70.5C146.5 71.4 148.4 72.2 150.4 72.2C152.4 72.2 154.4 50.5 156.4 50.5C158.4 50.5 160.4 52.4 162.4 54.3C164.4 56.1 166.4 64.9 168.4 65.9C170.4 66.9 172.4 67.0 174.4 67.6C176.4 68.2 178.4 69.4 180.4 69.4C182.4 69.4 184.4 49.3 186.3 49.3C188.3 49.3 190.3 61.3 192.3 62.4C194.3 63.5 196.3 63.6 198.3 64.2C200.3 64.9 202.3 66.1 204.3 66.1C206.3 66.1 208.3 45.3 210.3 45.3C212.3 45.3 214.3 47.5 216.3 49.6C218.3 51.8 220.3 61.1 222.2 62.3C224.2 63.4 226.2 64.3 228.2 64.3C230.2 64.3 232.2 42.5 234.2 42.5C236.2 42.5 238.2 44.3 240.2 46.1C242.2 47.9 244.2 56.4 246.2 57.4C248.2 58.4 250.2 58.5 252.2 59.1C254.2 59.6 256.2 60.7 258.1 60.7C260.1 60.7 262.1 40.1 264.1 40.1C266.1 40.1 268.1 42.2 270.1 44.1C272.1 46.0 274.1 53.3 276.1 54.3C278.1 55.2 280.1 56.0 282.1 56.0C284.1 56.0 286.1 34.5 288.1 34.5C290.1 34.5 292.1 36.2 294.0 37.9C296.0 39.6 298.0 47.4 300.0 48.3C302.0 49.2 304.0 49.9 306.0 49.9C308.0 49.9 310.0 35.0 312.0 27.6L312 124L0 124Z"/>
+      <path class="line" d="M0.9 74.7C2.8 76.0 4.8 76.6 6.8 78.6C8.8 80.5 10.8 89.0 12.8 90.0C14.8 91.0 16.8 91.1 18.8 91.7C20.8 92.2 22.8 93.4 24.8 93.4C26.8 93.4 28.8 72.9 30.8 72.9C32.8 72.9 34.8 74.8 36.8 76.6C38.8 78.5 40.7 86.1 42.7 87.1C44.7 88.1 46.7 88.8 48.7 88.8C50.7 88.8 52.7 67.4 54.7 67.4C56.7 67.4 58.7 69.3 60.7 71.1C62.7 73.0 64.7 81.3 66.7 82.3C68.7 83.3 70.7 84.0 72.7 84.0C74.7 84.0 76.6 61.7 78.6 61.7C80.6 61.7 82.6 64.2 84.6 66.4C86.6 68.6 88.6 76.8 90.6 77.7C92.6 78.7 94.6 79.4 96.6 79.4C98.6 79.4 100.6 57.1 102.6 57.1C104.6 57.1 106.6 59.0 108.6 61.0C110.6 62.9 112.5 72.4 114.5 73.4C116.5 74.4 118.5 74.6 120.5 75.2C122.5 75.8 124.5 77.0 126.5 77.0C128.5 77.0 130.5 56.0 132.5 56.0C134.5 56.0 136.5 58.1 138.5 60.0C140.5 61.9 142.5 69.5 144.5 70.5C146.5 71.4 148.4 72.2 150.4 72.2C152.4 72.2 154.4 50.5 156.4 50.5C158.4 50.5 160.4 52.4 162.4 54.3C164.4 56.1 166.4 64.9 168.4 65.9C170.4 66.9 172.4 67.0 174.4 67.6C176.4 68.2 178.4 69.4 180.4 69.4C182.4 69.4 184.4 49.3 186.3 49.3C188.3 49.3 190.3 61.3 192.3 62.4C194.3 63.5 196.3 63.6 198.3 64.2C200.3 64.9 202.3 66.1 204.3 66.1C206.3 66.1 208.3 45.3 210.3 45.3C212.3 45.3 214.3 47.5 216.3 49.6C218.3 51.8 220.3 61.1 222.2 62.3C224.2 63.4 226.2 64.3 228.2 64.3C230.2 64.3 232.2 42.5 234.2 42.5C236.2 42.5 238.2 44.3 240.2 46.1C242.2 47.9 244.2 56.4 246.2 57.4C248.2 58.4 250.2 58.5 252.2 59.1C254.2 59.6 256.2 60.7 258.1 60.7C260.1 60.7 262.1 40.1 264.1 40.1C266.1 40.1 268.1 42.2 270.1 44.1C272.1 46.0 274.1 53.3 276.1 54.3C278.1 55.2 280.1 56.0 282.1 56.0C284.1 56.0 286.1 34.5 288.1 34.5C290.1 34.5 292.1 36.2 294.0 37.9C296.0 39.6 298.0 47.4 300.0 48.3C302.0 49.2 304.0 49.9 306.0 49.9C308.0 49.9 310.0 35.0 312.0 27.6"/>
+      <circle class="end-halo" cx="312.0" cy="27.6" r="9"/>
+      <circle class="end" cx="312.0" cy="27.6" r="4.5"/>
+      <text class="xlab" x="11" y="144" text-anchor="middle">dec</text>
+      <text class="xlab" x="64" y="144" text-anchor="middle">feb</text>
+      <text class="xlab" x="114.5" y="144" text-anchor="middle">apr</text>
+      <text class="xlab" x="166.7" y="144" text-anchor="middle">jun</text>
+      <text class="xlab" x="218.8" y="144" text-anchor="middle">aug</text>
+      <text class="xlab" x="271" y="144" text-anchor="middle">okt</text>
+    </svg>
+
+    <div class="seg" role="group" aria-label="Periode">
+      <button aria-pressed="false">1M</button>
+      <button aria-pressed="false">3M</button>
+      <button aria-pressed="false">6M</button>
+      <button aria-pressed="true">1J</button>
+      <button aria-pressed="false">Alles</button>
+    </div>
+  </section>
+
+  <!-- One compact attention row (D1, D2) -->
+  <a class="card attention" href="#aandacht">
+    <span class="badge"><svg class="i" viewBox="0 0 24 24"><path d="M10.3 4.7 3 17.4A2 2 0 0 0 4.7 20.4h14.6a2 2 0 0 0 1.7-3L13.7 4.7a2 2 0 0 0-3.4 0Z"/><path d="M12 9.6v4"/><path d="M12 16.9v.1"/></svg></span>
+    <span class="txt">
+      <span class="t1" style="display:block">2 dingen vragen aandacht</span>
+      <span class="t2" style="display:block">Creditcardsaldo · 10 zonder categorie</span>
+    </span>
+    <svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+  </a>
+
+  <!-- This month -->
+  <section class="section">
+    <div class="section-head">
+      <h2>November</h2>
+      <a class="link" href="#rapporten">Rapport<svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></a>
+    </div>
+    <div class="card month">
+      <div class="inout">
+        <div>
+          <div class="kv-label">Inkomsten</div>
+          <div class="kv-val pos amt">+€ 3.450,00</div>
+          <div class="kv-sub">Salaris · 18 nov</div>
+        </div>
+        <div>
+          <div class="kv-label">Uitgaven</div>
+          <div class="kv-val amt">€ 1.642,18</div>
+          <div class="kv-sub">tot en met vandaag</div>
+        </div>
+      </div>
+      <div class="verdict">
+        <svg class="i" viewBox="0 0 24 24"><path d="M7 7l10 10"/><path d="M17 8.5V17H8.5"/></svg>
+        <span><b class="amt">€ 163,22</b> minder dan op 18 oktober</span>
+      </div>
+      <div class="mini-head"><span>Grootste uitgaven</span><span>van <span class="amt">€ 1.642,18</span></span></div>
+      <div class="rank">
+        <span class="emo">🏠</span><span class="nm">Huur</span><span class="v amt">€ 1.150,00</span>
+        <span class="bar"><i style="width:70%"></i></span>
+      </div>
+      <div class="rank">
+        <span class="emo">🛒</span><span class="nm">Boodschappen</span><span class="v amt">€ 312,35</span>
+        <span class="bar"><i class="r2" style="width:19%"></i></span>
+      </div>
+      <div class="rank">
+        <span class="emo">🛡️</span><span class="nm">Zorgverzekering</span><span class="v amt">€ 152,10</span>
+        <span class="bar"><i class="r3" style="width:9.3%"></i></span>
+      </div>
+      <a class="budget-row" href="#budget">
+        <span class="txt"><span class="t1" style="display:block">Klaar om toe te wijzen</span><span class="t2" style="display:block">Budget november</span></span>
+        <span class="v amt">€ 312,40</span>
+        <svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+    </div>
+  </section>
+
+  <!-- Accounts (merged with assets/debts, D3/G12) -->
+  <section class="section">
+    <div class="section-head">
+      <h2>Rekeningen</h2>
+      <a class="link" href="#rekeningen">Beheren<svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></a>
+    </div>
+    <div class="card list">
+      <a class="row" href="#betaal">
+        <span class="tile"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 7.5v10a2 2 0 0 0 2 2h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18.5 8.5h-12a2 2 0 0 1-2-2 2 2 0 0 1 2-2H17"/><circle cx="16.3" cy="14" r="1.1" fill="currentColor" stroke="none"/></svg></span>
+        <span class="txt"><span class="t1" style="display:block">Betaalrekening</span><span class="t2">Rabobank <span class="mask">··6789</span></span></span>
+        <span class="v amt">€ 4.749,21</span>
+      </a>
+      <a class="row" href="#spaar">
+        <span class="tile"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="12" cy="12" r="3.4"/><path d="M12 8.6V7.4M12 16.6v-1.2M8.6 12H7.4M16.6 12h-1.2"/></svg></span>
+        <span class="txt"><span class="t1" style="display:block">Spaarrekening</span><span class="t2">Rabobank <span class="mask">··5264</span></span></span>
+        <span class="v amt">€ 17.416,75</span>
+      </a>
+      <a class="row" href="#creditcard">
+        <span class="tile"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M7 15h3"/></svg></span>
+        <span class="txt"><span class="t1" style="display:block">Creditcard</span><span class="t2">GoldCard <span class="mask">··9876</span> · <span class="est"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v4.6"/><path d="M12 15.9v.1"/></svg>geschat</span></span></span>
+        <span class="v amt">€ -137,65</span>
+      </a>
+    </div>
+  </section>
+
+  <!-- Recent transactions -->
+  <section class="section">
+    <div class="section-head">
+      <h2>Recent</h2>
+      <a class="link" href="#transacties">Alles<svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></a>
+    </div>
+    <div class="card list">
+      <div class="day"><span>Vandaag</span><span>woensdag 18 november</span></div>
+      <a class="row" href="#t1">
+        <span class="tile">💶</span>
+        <span class="txt"><span class="t1" style="display:block">Salaris</span><span class="t2">Inkomsten · Betaal</span></span>
+        <span class="v pos amt">+€ 3.450,00</span>
+      </a>
+      <a class="row" href="#t2">
+        <span class="tile">🛒</span>
+        <span class="txt"><span class="t1" style="display:block">Albert Heijn</span><span class="t2">Boodschappen · Betaal</span></span>
+        <span class="v amt">€ -68,13</span>
+      </a>
+      <a class="row" href="#t3">
+        <span class="tile">🚆</span>
+        <span class="txt"><span class="t1" style="display:block">NS</span><span class="t2">OV · Betaal</span></span>
+        <span class="v amt">€ -12,40</span>
+      </a>
+      <div class="day"><span>Gisteren</span><span>dinsdag 17 november</span></div>
+      <a class="row" href="#t4">
+        <span class="tile">🍽️</span>
+        <span class="txt"><span class="t1" style="display:block">Restaurant De Haven</span><span class="t2">Uit eten · Creditcard</span></span>
+        <span class="v amt">€ -86,50</span>
+      </a>
+      <a class="row" href="#t5">
+        <span class="tile">🎁</span>
+        <span class="txt"><span class="t1" style="display:block">Bol.com</span><span class="t2">Cadeaus · Betaal</span></span>
+        <span class="v amt">€ -34,99</span>
+      </a>
+    </div>
+  </section>
+</main>
+
+<div class="edge-bottom" aria-hidden="true"></div>
+<nav class="tabbar glass" aria-label="Hoofdnavigatie" style="--i:0">
+  <span class="tab-lens" aria-hidden="true"></span>
+  <a class="tab" href="overzicht.html" aria-current="page"><svg class="i" viewBox="0 0 24 24"><path d="M4 10.4 12 4l8 6.4V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5.5H5.5A1.5 1.5 0 0 1 4 19Z"/></svg><span>Overzicht</span></a>
+  <a class="tab" href="budget.html"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 7.5v10a2 2 0 0 0 2 2h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18.5 8.5h-12a2 2 0 0 1-2-2 2 2 0 0 1 2-2H17"/><circle cx="16.3" cy="14" r="1.1" fill="currentColor" stroke="none"/></svg><span>Budget</span></a>
+  <a class="tab" href="#transacties"><svg class="i" viewBox="0 0 24 24"><path d="M7.5 4 4 7.5 7.5 11"/><path d="M4 7.5h12.5"/><path d="m16.5 13 3.5 3.5-3.5 3.5"/><path d="M20 16.5H7.5"/></svg><span>Transacties</span></a>
+  <a class="tab" href="#rapporten"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="12.5" width="4" height="7.5" rx="1.3"/><rect x="10" y="4" width="4" height="16" rx="1.3"/><rect x="16" y="8.5" width="4" height="11.5" rx="1.3"/></svg><span>Rapporten</span></a>
+  <a class="tab" href="#meer"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="8.2" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.8" cy="12" r="1.1" fill="currentColor" stroke="none"/></svg><span>Meer</span></a>
+</nav>
+
+<script>
+  const sync = () => document.documentElement.classList.toggle('scrolled', window.scrollY > 52);
+  addEventListener('scroll', sync, { passive: true }); sync();
+</script>
+</body>
+</html>

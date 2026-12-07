@@ -46,6 +46,12 @@ export function useSuggestions(enabled = true): QueryState<TargetSuggestion[]> {
   return useCachedQuery<TargetSuggestion[]>(enabled ? SUGGESTIONS_PATH : null);
 }
 
+/** 'smooth' for programmatic scrolling (a sheet moving to the next row or to the opened editor), 'auto' with reduced motion. */
+export function scrollBehavior(): ScrollBehavior {
+  const reduce = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  return reduce ? 'auto' : 'smooth';
+}
+
 /** matchMedia as state (e.g. DESK_MEDIA_QUERY switches the budget to the table layout). */
 export function useMediaQuery(query: string): boolean {
   const get = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches;

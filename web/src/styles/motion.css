@@ -1,0 +1,26 @@
+/* ---------- motion preferences (DESIGN §9: calm at rest; reduced motion = fades only) ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .skel { animation: none; }
+  .tab-lens, .switch::before { transition: none !important; }
+  .btn:active:not(:disabled), .quick-amts > button:active, .tab:active svg { transform: none; }
+  .topbar-title { transform: none; }
+  /* Sheets, menus and the scroll edge still fade (no slide). */
+  dialog.sheet[open], .glass-menu { animation: fade-in 200ms ease backwards !important; }
+  dialog.sheet:not(.is-closing)::backdrop { animation: fade-in 200ms ease backwards !important; }
+  dialog.sheet.is-closing { transform: none; opacity: 0; transition: opacity 160ms ease !important; }
+  .scroll-edge, .topbar-title, .tabbar, .bottom-fade { transition: opacity 0.2s ease !important; }
+}
+
+@media (forced-colors: active) {
+  .switch { border: 1px solid CanvasText; }
+  .chip.is-active, .seg > button[aria-checked="true"], .seg > button[aria-pressed="true"], .sb-item[aria-current="page"], .tab[aria-current="page"] { outline: 2px solid Highlight; }
+  .glass, .toolcap, .tabbar { border: 1px solid CanvasText; }
+  .tab-lens { background: Highlight; opacity: 0.25; }
+  .pill, .badge, .tile { border: 1px solid CanvasText; }
+}
+
+/* A table never shrinks below its content width, so sr-only tables must not take part in layout. */
+table.sr-only { display: block; }
+html, body { overflow-x: clip; }

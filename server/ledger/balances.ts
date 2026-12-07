@@ -105,6 +105,16 @@ export function balancePoints(db: Db, accountId: number, dates: string[]): Balan
   return out;
 }
 
+/** The oldest snapshot of an account (the highest-priority source on that date), or null without snapshots. */
+export function firstSnapshot(db: Db, accountId: number): { date: string; cents: number } | null {
+  const r = get<{ date: string; balance_cents: number }>(
+    db,
+    `SELECT date, balance_cents FROM balance_snapshots WHERE account_id = ? ORDER BY date, ${SNAPSHOT_PRIORITY_SQL} LIMIT 1`,
+    accountId,
+  );
+  return r ? { date: r.date, cents: Number(r.balance_cents) } : null;
+}
+
 /** One snapshot per date, highest-priority source wins. Sorted by date ascending. */
 function loadSnapshots(db: Db, accountId: number): Snap[] {
   const rows = all<{ date: string; balance_cents: number; source: SnapshotSource }>(

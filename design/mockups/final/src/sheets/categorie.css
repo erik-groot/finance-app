@@ -1,0 +1,7 @@
+/* ---- category sheet (page-specific: target card, activity row; hero/breakdown/field/quick-amts/ring come from kit.css) ---- */
+.breakdown{margin-top:18px}
+.target{display:flex;align-items:center;gap:14px;padding:14px 16px}
+.target .row-main{gap:1px}
+.target .row-meta svg.i{margin-right:3px}
+.act-empty .tile svg.i{color:var(--ink-3)}
+.act-empty .row-title{color:var(--ink-2)}

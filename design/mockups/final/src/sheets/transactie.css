@@ -1,0 +1,8 @@
+/* ---- transaction sheet (page-specific; sheet, hero, nested cards come from kit.css) ---- */
+.tx-actions{margin-top:20px}
+.cat-value{display:inline-flex;align-items:center;gap:8px;color:var(--ink)}
+.tile.tile-xs{width:24px;height:24px;border-radius:7px;font-size:14px}
+.note-field{color:var(--ink-3)}
+.disclosure{all:unset;box-sizing:border-box;display:block;width:100%;margin-top:22px;border-radius:var(--r-card);cursor:pointer}
+.disclosure .lrow-title{color:var(--ink)}
+.disclosure .row-chev{margin-right:-4px}

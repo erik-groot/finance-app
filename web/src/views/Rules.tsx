@@ -9,14 +9,15 @@ import { Icon } from '../components/icons.tsx';
 import {
   emptyShares, fillShareRemainder, fmtPctEdit, fmtShare, nextKey, shareTotal, sharesFromRule, sharesToRuleSplit, type ShareDraft,
 } from '../components/split/logic.ts';
+import { CategoryTile, categoryLabel } from '../components/CategoryTile.tsx';
 import { TxRow } from '../components/tx.tsx';
-import { Badge, Button, Card, cx, Dot, EmptyState, ErrorState, Field, IconButton, PageIntro, Segmented, Sheet, SkeletonRows, Spinner, Toggle } from '../components/ui.tsx';
+import { Button, cx, EmptyState, ErrorState, Field, IconButton, Segmented, Sheet, SkeletonRows, Spinner, Toggle } from '../components/ui.tsx';
 import { useDebounced } from '../hooks.ts';
 import { plural } from '../lib/format.ts';
 import { RULE_FIELD_LABELS, RULE_OPERATOR_LABELS, RULE_ORIGIN_LABELS } from '../lib/labels.ts';
 import { buildHash } from '../lib/route.ts';
 import { fold, groupCategories } from '../lib/tx.ts';
-import { Page } from '../page.tsx';
+import { Page, ToolbarMenu, usePageHeader } from '../page.tsx';
 import { confirmDialog, navigate, toast } from '../state.ts';
 
 type OriginFilter = 'all' | RuleOrigin;
@@ -70,80 +71,78 @@ export function Rules(props: { query: Record<string, string> }): JSX.Element {
     }
   };
 
+  usePageHeader({
+    title: 'Regels',
+    subtitle: rules.data
+      ? `${plural(counts.all, 'regel', 'regels')}${counts.user > 0 ? ` · ${counts.user} eigen` : ''}${counts.learned > 0 ? ` · ${counts.learned} geleerd` : ''}`
+      : undefined,
+    actions: (
+      <ToolbarMenu
+        label="Menu: nieuwe regel, regels opnieuw toepassen"
+        items={[
+          { label: 'Nieuwe regel', icon: 'plus', onSelect: () => setEditing('new') },
+          { label: reapplying ? 'Bezig met toepassen…' : 'Regels opnieuw toepassen', icon: 'refresh', disabled: reapplying, onSelect: () => void reapply() },
+        ]}
+      />
+    ),
+  });
+
+  const shown = list.slice(0, 300);
   return (
     <Page>
-      <div class="stack">
-        <PageIntro>
+      <div class="rules-page">
+        <div class="search-row" role="search">
+          <label class="search">
+            <Icon name="search" size={20} />
+            <input type="search" placeholder="Zoek op waarde of categorie" value={search} onInput={(e) => setSearch((e.currentTarget as HTMLInputElement).value)} aria-label="Regels zoeken" />
+          </label>
+        </div>
+        <Segmented<OriginFilter>
+          block
+          label="Herkomst"
+          class="rules-seg"
+          value={origin}
+          onChange={(v) => navigate(buildHash('/settings/rules', { origin: v === 'all' ? undefined : v }), { replace: true })}
+          options={[
+            { value: 'all', label: 'Alle' },
+            { value: 'user', label: 'Eigen' },
+            { value: 'learned', label: 'Geleerd' },
+            { value: 'seed', label: 'Standaard' },
+          ]}
+        />
+        {!rules.data ? (
+          rules.error ? <ErrorState message={rules.error} onRetry={rules.reload} /> : <section class="card"><SkeletonRows rows={6} /></section>
+        ) : list.length === 0 ? (
+          <section class="card">
+            <EmptyState icon="rules" title={rules.data.length === 0 ? 'Nog geen regels' : 'Geen regels gevonden'} actions={rules.data.length === 0 ? <Button variant="primary" icon="plus" onClick={() => setEditing('new')}>Nieuwe regel</Button> : undefined}>
+              {rules.data.length === 0 ? 'Maak een regel aan, of geef transacties een categorie: de app leert dan vanzelf.' : 'Probeer een andere zoekterm of filter.'}
+            </EmptyState>
+          </section>
+        ) : (
+          <>
+            {(q || origin !== 'all') && (
+              <h2 class="list-head">{plural(list.length, 'regel', 'regels')}{q ? ' gevonden' : ''}{origin !== 'all' ? ` · ${RULE_ORIGIN_LABELS[origin].toLowerCase()}` : ''}</h2>
+            )}
+            <section class={cx('card rule-card', cats.loading && 'is-refreshing-soft', !q && origin === 'all' && 'is-first')}>
+              {shown.map((r) => <RuleRow key={r.id} r={r} catById={catById} accById={accById} showOrigin={origin === 'all'} onOpen={() => setEditing(r)} />)}
+            </section>
+            {list.length > 300 && <p class="list-foot">De eerste 300 van {list.length} regels. Zoek om de lijst te verkleinen.</p>}
+          </>
+        )}
+        <p class="list-foot rules-foot">
           Regels geven nieuwe transacties automatisch een categorie. Eigen regels gaan voor geleerde regels, en die gaan voor de standaardregels.
           Als je een transactie zelf een categorie geeft, leert de app daar een regel van.
-        </PageIntro>
-        <div class="toolbar">
-          <Button variant="primary" icon="plus" onClick={() => setEditing('new')}>Nieuwe regel</Button>
-          <Button icon="refresh" busy={reapplying} onClick={reapply}>Regels opnieuw toepassen</Button>
-        </div>
-        <div class="filters">
-          <div class="search-field">
-            <Icon name="search" size={18} />
-            <input type="search" class="input" placeholder="Zoek op waarde of categorie" value={search} onInput={(e) => setSearch((e.currentTarget as HTMLInputElement).value)} aria-label="Regels zoeken" />
-          </div>
-          <Segmented<OriginFilter>
-            small
-            label="Herkomst"
-            value={origin}
-            onChange={(v) => navigate(buildHash('/settings/rules', { origin: v === 'all' ? undefined : v }), { replace: true })}
-            options={[
-              { value: 'all', label: `Alle (${counts.all})` },
-              { value: 'user', label: `Eigen (${counts.user})` },
-              { value: 'learned', label: `Geleerd (${counts.learned})` },
-              { value: 'seed', label: `Standaard (${counts.seed})` },
-            ]}
-          />
-        </div>
-        {!rules.data ? (
-          rules.error ? <ErrorState message={rules.error} onRetry={rules.reload} /> : <div class="card card-flush"><SkeletonRows rows={6} /></div>
-        ) : list.length === 0 ? (
-          <EmptyState icon="sparkle" title={rules.data.length === 0 ? 'Nog geen regels' : 'Geen regels gevonden'}>
-            {rules.data.length === 0 ? 'Maak een regel aan, of geef transacties een categorie: de app leert dan vanzelf.' : 'Probeer een andere zoekterm of filter.'}
-          </EmptyState>
-        ) : (
-          <Card pad={false}>
-            <ul class="rule-list">
-              {list.slice(0, 300).map((r) => {
-                const cat = r.categoryId !== null ? catById.get(r.categoryId) : undefined;
-                const acc = r.accountId !== null ? accById.get(r.accountId) : undefined;
-                return (
-                  <li key={r.id}>
-                    <button type="button" class={cx('rule-row', !r.enabled && 'is-disabled')} onClick={() => setEditing(r)}>
-                      <span class="grow rule-main">
-                        <span class="rule-cond">
-                          <span class="muted">{RULE_FIELD_LABELS[r.field]} {RULE_OPERATOR_LABELS[r.operator]}</span>{' '}
-                          <strong class="rule-value">“{r.value}”</strong>
-                        </span>
-                        <span class="rule-result">
-                          <Icon name="chevronRight" size={14} class="muted" />
-                          {r.split && r.split.length > 0 ? <RuleSplitSummary split={r.split} catById={catById} /> : cat ? <><Dot color={cat.color} size={8} /> {cat.name}</> : r.markTransfer ? 'Overboeking' : r.setPayee ? 'Alleen naam' : <span class="muted">Geen categorie</span>}
-                          {r.markTransfer && cat && <Badge tone="info">overboeking</Badge>}
-                          {r.setPayee && <span class="muted"> · naam “{r.setPayee}”</span>}
-                        </span>
-                        <span class="rule-badges">
-                          <Badge tone={r.origin === 'user' ? 'accent' : r.origin === 'learned' ? 'info' : 'neutral'}>{RULE_ORIGIN_LABELS[r.origin]}</Badge>
-                          {r.direction && <Badge>{r.direction === 'in' ? 'alleen bij' : 'alleen af'}</Badge>}
-                          {acc && <Badge>{acc.name}</Badge>}
-                          {!r.enabled && <Badge tone="warning">uit</Badge>}
-                        </span>
-                      </span>
-                      <span class="rule-hits" title="Aantal keer toegepast"><strong>{r.hitCount.toLocaleString('nl-NL')}</strong><small class="muted block">{r.hitCount === 1 ? 'keer' : 'keer'}</small></span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            {list.length > 300 && <div class="card-foot muted small">De eerste 300 van {list.length} regels. Zoek om de lijst te verkleinen.</div>}
-          </Card>
-        )}
+        </p>
       </div>
 
-      <Sheet open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Nieuwe regel' : 'Regel bewerken'} wide>
+      <Sheet
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={editing === 'new' ? 'Nieuwe regel' : 'Regel'}
+        wide
+        detent="large"
+        action={<Button type="submit" form={RULE_FORM_ID} variant="ink" size="sm">{editing === 'new' ? 'Voeg toe' : 'Gereed'}</Button>}
+      >
         {editing !== null && (
           <RuleForm
             key={editing === 'new' ? 'new' : editing.id}
@@ -158,25 +157,59 @@ export function Rules(props: { query: Record<string, string> }): JSX.Element {
   );
 }
 
+const RULE_FORM_ID = 'rule-sheet-form';
+
 function originRank(o: RuleOrigin): number {
   return o === 'user' ? 0 : o === 'learned' ? 1 : 2;
 }
 
-/** 'Gesplitst' plus every category with its share, for the rule list. */
-function RuleSplitSummary(props: { split: RuleSplitLine[]; catById: Map<number, Category> }): JSX.Element {
+/** Short condition words for the list meta ("Boodschappen · winkel is"); the sheet shows the full labels. */
+const FIELD_SHORT: Record<RuleField, string> = {
+  merchant_key: 'winkel', counterparty_name: 'naam', counterparty_iban: 'IBAN', creditor_id: 'incassant', description: 'omschrijving', any_text: 'tekst',
+};
+const OPERATOR_SHORT: Record<RuleOperator, string> = { equals: 'is', contains: 'bevat', starts_with: 'begint met', regex: 'regex' };
+
+/**
+ * One rule in the list: a tile for what it does (the category's emoji on its calm tint, a split or transfer glyph),
+ * the matched value as the title, the result first in the meta ("Boodschappen · winkel is") and the hit count right.
+ */
+function RuleRow(props: { r: Rule; catById: Map<number, Category>; accById: Map<number, AccountSummary>; showOrigin: boolean; onOpen: () => void }): JSX.Element {
+  const { r } = props;
+  const cat = r.categoryId !== null ? props.catById.get(r.categoryId) : undefined;
+  const acc = r.accountId !== null ? props.accById.get(r.accountId) : undefined;
+  const split = r.split && r.split.length > 0 ? r.split : null;
+  const result = split
+    ? splitSummary(split, props.catById)
+    : cat ? categoryLabel(cat.name) : r.markTransfer ? 'Overboeking' : r.setPayee ? `Naam “${r.setPayee}”` : 'Geen categorie';
+  const extras = [
+    cat && r.markTransfer ? 'overboeking' : null,
+    r.setPayee && (cat || split) ? `naam “${r.setPayee}”` : null,
+    r.direction ? (r.direction === 'in' ? 'alleen bij' : 'alleen af') : null,
+    acc ? acc.name : null,
+    props.showOrigin && r.origin !== 'seed' ? RULE_ORIGIN_LABELS[r.origin].toLowerCase() : null,
+  ].filter(Boolean) as string[];
   return (
-    <>
-      <span class="rule-split-label"><Icon name="layers" size={14} /> Gesplitst</span>
-      {props.split.map((l, i) => {
-        const c = props.catById.get(l.categoryId);
-        return (
-          <span class="rule-split-part" key={i}>
-            <Dot color={c?.color} size={8} /> {c?.name ?? 'Onbekende categorie'} <span class="muted">{fmtShare(l.share)}</span>
-          </span>
-        );
-      })}
-    </>
+    <button type="button" class={cx('row rule-row', !r.enabled && 'is-disabled')} onClick={props.onOpen}>
+      {split ? <CategoryTile icon="split" /> : cat ? <CategoryTile name={cat.name} color={cat.color} /> : r.markTransfer ? <CategoryTile icon="arrowsLeftRightH" /> : <CategoryTile uncategorised />}
+      <span class="row-main">
+        <span class={cx('row-title rule-value', (r.operator === 'regex' || r.field === 'counterparty_iban' || r.field === 'creditor_id') && 'mono')}>{r.value}</span>
+        <span class="row-meta">
+          <span class="rule-result">{result}</span>
+          <span class="rule-extras"> · {[`${FIELD_SHORT[r.field]} ${OPERATOR_SHORT[r.operator]}`, ...extras].join(' · ')}</span>
+          {!r.enabled && <span class="rule-off"> · uit</span>}
+        </span>
+      </span>
+      <span class="row-trail">
+        <span class="rule-hits" title="Aantal keer toegepast">{r.hitCount.toLocaleString('nl-NL')}×</span>
+      </span>
+      <span class="row-chev" aria-hidden="true"><Icon name="chevronRight" size={18} /></span>
+    </button>
   );
+}
+
+/** "Boodschappen 60% · Brandstof 40%" for a splitting rule (names without their emoji; the tile shows the split glyph). */
+function splitSummary(split: RuleSplitLine[], catById: Map<number, Category>): string {
+  return split.map((l) => `${categoryLabel(catById.get(l.categoryId)?.name ?? 'Onbekende categorie')} ${fmtShare(l.share)}`).join(' · ');
 }
 
 type RuleMode = 'category' | 'split';
@@ -248,6 +281,7 @@ function RuleForm(props: { rule: Rule | null; cats: CategoriesResponse | undefin
 
   const submit = async (e: Event) => {
     e.preventDefault();
+    if (busy) return;
     setError(null);
     const body = input();
     if (!body) return;
@@ -284,9 +318,9 @@ function RuleForm(props: { rule: Rule | null; cats: CategoriesResponse | undefin
   };
 
   return (
-    <form class="form" onSubmit={submit}>
+    <form class="form rule-form" id={RULE_FORM_ID} onSubmit={submit} aria-busy={busy ? 'true' : undefined}>
       {r && r.origin !== 'user' && (
-        <p class="muted small">{r.origin === 'learned' ? 'Deze regel is geleerd van een categorie die je zelf koos.' : 'Dit is een standaardregel.'} Na opslaan blijft de herkomst behouden.</p>
+        <p class="list-foot rule-origin-note">{r.origin === 'learned' ? 'Deze regel is geleerd van een categorie die je zelf koos.' : 'Dit is een standaardregel.'} Na opslaan blijft de herkomst behouden.</p>
       )}
       <div class="form-row">
         <Field label="Als">
@@ -355,28 +389,33 @@ function RuleForm(props: { rule: Rule | null; cats: CategoriesResponse | undefin
         <div class="field field-toggle"><Toggle checked={enabled} onChange={setEnabled} label="Actief" /></div>
       </div>
 
-      <div class="rule-test">
-        <Button icon="search" busy={testing} onClick={runTest}>Test regel</Button>
-        {test && (
-          <div class="rule-test-result">
-            <p><strong>{plural(test.count, 'transactie', 'transacties')}</strong> {test.count === 1 ? 'voldoet' : 'voldoen'} aan deze regel.</p>
-            {test.sample.length > 0 && <div class="tx-list tx-list-static">{test.sample.slice(0, 6).map((tx) => <TxRow key={tx.id} tx={tx} showDate />)}</div>}
-          </div>
-        )}
+      <section class="card rule-test">
+        <div class="rule-test-head">
+          <span class="rule-test-text">
+            {test
+              ? <><strong>{plural(test.count, 'transactie', 'transacties')}</strong> {test.count === 1 ? 'voldoet' : 'voldoen'} aan deze regel.</>
+              : 'Bekijk welke transacties deze regel zou indelen.'}
+          </span>
+          <Button small icon="search" busy={testing} onClick={runTest}>Test regel</Button>
+        </div>
+        {test && test.sample.length > 0 && <div class="tx-list tx-list-static rule-test-list">{test.sample.slice(0, 6).map((tx) => <TxRow key={tx.id} tx={tx} showDate />)}</div>}
         {testing && !test && <Spinner />}
-      </div>
+      </section>
 
-      {error && <p class="field-error" role="alert">{error}</p>}
-      <div class="form-actions form-actions-split">
-        {r && <Button variant="danger" icon="trash" onClick={remove}>Verwijderen</Button>}
-        <span class="grow" />
-        <Button type="submit" variant="primary" busy={busy}>{r ? 'Opslaan' : 'Toevoegen'}</Button>
-      </div>
+      {error && <p class="field-error" role="alert"><Icon name="alert" size={14} /> {error}</p>}
+      {r && (
+        <section class="card list">
+          <button type="button" class="lrow lrow-danger" onClick={() => void remove()}>
+            <span class="tile tile-neg lrow-tile" aria-hidden="true"><Icon name="trash" size={18} /></span>
+            <span class="lrow-title">Regel verwijderen</span>
+          </button>
+        </section>
+      )}
     </form>
   );
 }
 
-/** Split template lines: a category plus a share in % (2 decimals). The total must be exactly 100,00%. */
+/** Split template parts ("delen"): a category plus a share in % (2 decimals). The total must be exactly 100,00%. */
 function ShareEditor(props: {
   cats: CategoriesResponse | undefined;
   shares: ShareDraft[];
@@ -399,7 +438,7 @@ function ShareEditor(props: {
             <select
               class="select"
               value={l.categoryId !== null ? String(l.categoryId) : ''}
-              aria-label={`Categorie regel ${i + 1}`}
+              aria-label={`Categorie deel ${i + 1}`}
               onChange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value; set(l.key, { categoryId: v ? Number(v) : null }); }}
             >
               <option value="">Kies categorie</option>
@@ -417,24 +456,24 @@ function ShareEditor(props: {
                 autoComplete="off"
                 placeholder="0,00"
                 value={l.raw}
-                aria-label={`Aandeel regel ${i + 1} in procent`}
+                aria-label={`Aandeel deel ${i + 1} in procent`}
                 onInput={(e) => set(l.key, { raw: (e.currentTarget as HTMLInputElement).value })}
               />
               <span class="share-suffix" aria-hidden="true">%</span>
             </span>
-            <IconButton icon="x" label={`Regel ${i + 1} verwijderen`} class="split-remove" disabled={shares.length <= 1} onClick={() => props.onChange((ls) => ls.filter((x) => x.key !== l.key))} />
+            <IconButton icon="x" label={`Deel ${i + 1} verwijderen`} class="split-remove" disabled={shares.length <= 1} onClick={() => props.onChange((ls) => ls.filter((x) => x.key !== l.key))} />
           </li>
         ))}
       </ol>
       <div class="share-foot">
-        <Button small icon="plus" onClick={() => props.onChange((ls) => [...ls, { key: nextKey(ls), categoryId: null, raw: '' }])}>Regel</Button>
+        <Button small icon="plus" onClick={() => props.onChange((ls) => [...ls, { key: nextKey(ls), categoryId: null, raw: '' }])}>Deel toevoegen</Button>
         <span class="grow" />
         {!ok && shares.length > 0 && <button type="button" class="link small" onClick={() => props.onChange(fillShareRemainder)}>Verdeel rest</button>}
         <span class={cx('share-total', ok ? 'is-ok' : 'is-off')} role="status" aria-live="polite">
           <Icon name={ok ? 'checkCircle' : 'alert'} size={15} /> Totaal {fmtPctEdit(total)}%
         </span>
       </div>
-      <small class="hint">Elke transactie die aan de regel voldoet wordt in deze verhouding verdeeld; een overgebleven cent gaat naar de laatste regel. Handmatige splitsingen blijven staan.</small>
+      <small class="hint">Elke transactie die aan de regel voldoet wordt in deze verhouding verdeeld; een overgebleven cent gaat naar het laatste deel. Handmatige splitsingen blijven staan.</small>
     </div>
   );
 }

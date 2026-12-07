@@ -1,71 +1,81 @@
-// Meer: entry points to import and settings pages (the phone equivalent of the sidebar's "Beheer").
+// Meer (DESIGN.md §8, design/mockups/final/meer.html): calm grouped lists like iOS Settings with neutral glyph tiles,
+// the sync status right under "Gegevens binnenhalen", "Bedragen verbergen" as a switch and the version at the end.
+// No amounts and no menu here, so no toolbar capsule.
 import type { JSX } from 'preact';
-import type { BankStatus, MeResponse } from '../../../shared/types.ts';
-import { useQuery } from '../api.ts';
+import type { AccountSummary, BankStatus, CategoriesResponse, ImportRecord, MeResponse } from '../../../shared/types.ts';
+import { toggleHideAmounts, useQuery } from '../api.ts';
 import { Icon, type IconName } from '../components/icons.tsx';
-import { Card } from '../components/ui.tsx';
-import { Page } from '../page.tsx';
+import { cx } from '../components/ui.tsx';
+import { bankValue, statusLine } from '../lib/accounts.ts';
+import { Page, usePageHeader } from '../page.tsx';
+import { glassMode, hideAmounts, today, type GlassMode } from '../state.ts';
 
-interface Item { href: string; icon: IconName; title: string; sub: string }
+const GLASS_LABEL: Record<GlassMode, string> = { helder: 'Helder', getint: 'Getint', uit: 'Uit' };
+
+function NavRow(props: { href: string; icon: IconName; title: string; value?: string | number | null }): JSX.Element {
+  return (
+    <a class="lrow" href={props.href}>
+      <span class="tile tile-neutral lrow-tile" aria-hidden="true"><Icon name={props.icon} size={18} /></span>
+      <span class="lrow-title">{props.title}</span>
+      {props.value !== undefined && props.value !== null && <span class="lrow-value">{props.value}</span>}
+      <span class="row-chev" aria-hidden="true"><Icon name="chevronRight" size={18} /></span>
+    </a>
+  );
+}
 
 export function More(): JSX.Element {
+  usePageHeader({ title: 'Meer', toolbar: false });
+  const accounts = useQuery<AccountSummary[]>('/api/accounts');
+  const cats = useQuery<CategoriesResponse>('/api/categories');
   const bank = useQuery<BankStatus>('/api/bank/status');
+  const imports = useQuery<ImportRecord[]>('/api/imports');
   const me = useQuery<MeResponse>('/api/me');
-  const active = bank.data?.connections.filter((c) => c.status === 'active') ?? [];
-  const bankSub = !bank.data
-    ? 'Rabobank automatisch bijwerken'
-    : !bank.data.configured
-      ? 'Nog niet ingesteld'
-      : active.length > 0
-        ? `Gekoppeld${active[0].daysLeft !== null ? ` · nog ${active[0].daysLeft} dagen` : ''}`
-        : 'Niet gekoppeld';
-
-  const groups: Array<{ title: string; items: Item[] }> = [
-    {
-      title: 'Gegevens binnenhalen',
-      items: [
-        { href: '#/accounts', icon: 'wallet', title: 'Rekeningen', sub: 'Saldi, budget- en volgrekeningen' },
-        { href: '#/import', icon: 'upload', title: 'Importeren', sub: 'CSV van de Rabobank of CAMT.053' },
-        { href: '#/settings/bank', icon: 'bank', title: 'Bankkoppeling', sub: bankSub },
-      ],
-    },
-    {
-      title: 'Indelen',
-      items: [
-        { href: '#/settings/categories', icon: 'tag', title: 'Categorieën', sub: 'Groepen, kleuren en verbergen' },
-        { href: '#/settings/rules', icon: 'sparkle', title: 'Regels', sub: 'Automatisch categoriseren' },
-      ],
-    },
-    {
-      title: 'App',
-      items: [
-        { href: '#/settings/data', icon: 'database', title: 'Gegevens', sub: 'Back-up, export en versie' },
-      ],
-    },
-  ];
+  const health = useQuery<{ ok: boolean; version: string }>('/api/health', { live: false });
+  const line = statusLine(bank.data, imports.data, today.value);
+  const accountCount = accounts.data?.filter((a) => !a.isArchived).length;
+  const catCount = cats.data?.categories.filter((c) => !c.isHidden).length;
 
   return (
     <Page>
-      <div class="stack">
-        {groups.map((g) => (
-          <Card key={g.title} title={g.title} pad={false}>
-            <ul class="menu-list">
-              {g.items.map((i) => (
-                <li key={i.href}>
-                  <a class="menu-item" href={i.href}>
-                    <span class="menu-icon"><Icon name={i.icon} size={20} /></span>
-                    <span class="grow">
-                      <span class="block menu-title">{i.title}</span>
-                      <small class="muted">{i.sub}</small>
-                    </span>
-                    <Icon name="chevronRight" size={18} class="muted" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        ))}
-        {me.data?.login && <p class="muted small center">Ingelogd via Tailscale als {me.data.name ?? me.data.login}</p>}
+      <div class="more">
+        <section class="card list">
+          <NavRow href="#/accounts" icon="landmark" title="Rekeningen" value={accountCount} />
+        </section>
+
+        <h2 class="list-head">Gegevens binnenhalen</h2>
+        <section class="card list">
+          <NavRow href="#/import" icon="trayIn" title="Importeren" />
+          <NavRow href="#/settings/bank" icon="link" title="Bankkoppeling" value={bankValue(bank.data)} />
+        </section>
+        {line && (
+          <p class={cx('status-foot', line.tone === 'warn' && 'is-warn')} role="status">
+            <Icon name={line.tone === 'warn' ? 'alert' : 'checkCircle'} size={15} />
+            <span>{line.text}</span>
+          </p>
+        )}
+
+        <h2 class="list-head">Indelen</h2>
+        <section class="card list">
+          <NavRow href="#/settings/categories" icon="tag" title="Categorieën" value={catCount} />
+          <NavRow href="#/settings/rules" icon="rules" title="Regels" />
+        </section>
+
+        <h2 class="list-head">App</h2>
+        <section class="card list">
+          <NavRow href="#/settings/weergave" icon="contrast" title="Weergave" value={`Glas: ${GLASS_LABEL[glassMode.value]}`} />
+          <label class="lrow">
+            <span class="tile tile-neutral lrow-tile" aria-hidden="true"><Icon name="eyeOff" size={18} /></span>
+            <span class="lrow-title">Bedragen verbergen</span>
+            <input type="checkbox" role="switch" class="switch" checked={hideAmounts.value} onChange={() => void toggleHideAmounts()} />
+          </label>
+          <NavRow href="#/settings/data" icon="database" title="Gegevens" />
+        </section>
+        <p class="list-foot">Back-up en export staan onder Gegevens.</p>
+
+        <footer class="version">
+          <b>Financiën {health.data?.version ?? __APP_VERSION__}</b>
+          {me.data?.login && <span>Ingelogd via Tailscale als {me.data.name ?? me.data.login}</span>}
+        </footer>
       </div>
     </Page>
   );

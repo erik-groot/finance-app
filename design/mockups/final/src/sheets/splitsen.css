@@ -1,0 +1,22 @@
+/* ---- split editor (page-specific: summary card + split lines; .alloc, .field-sm, .lrow-text come from kit.css) ---- */
+.split-sum{padding:14px 16px 0}
+.sum-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.sum-payee,.sum-amt{font:var(--t-headline)}
+.sum-meta{font:var(--t-footnote);color:var(--ink-2);margin-top:1px}
+.split-sum .alloc{margin-top:14px}
+.sum-rest{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;padding:12px 0 13px;border-top:.5px solid var(--hair);
+  font:var(--t-subhead);color:var(--ink-2)}
+.rest-ok{display:inline-flex;align-items:center;gap:6px}
+.rest-ok svg.i{width:18px;height:18px;stroke-width:2;color:var(--pos)}
+
+.sline{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;column-gap:12px;min-height:60px;padding:10px 12px 10px 16px}
+.split-lines > * + *::before{content:"";position:absolute;top:0;left:64px;right:0;height:.5px;background:var(--hair)}
+.sline-cat{all:unset;display:flex;flex-direction:column;min-width:0;cursor:pointer}
+.sline-name{font:var(--t-body);color:var(--ink);overflow-wrap:anywhere}
+.sline-meta{font:var(--t-footnote);color:var(--ink-2);margin-top:1px}
+.sline-add{all:unset;box-sizing:border-box;position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 16px;
+  font:var(--t-body);color:var(--accent);cursor:pointer}
+.add-ico{width:36px;display:grid;place-items:center}
+.add-ico svg.i{width:20px;height:20px;stroke-width:2}
+.remember{margin-top:22px}
+.unsplit{margin-top:24px}

@@ -1,73 +1,120 @@
-// Inline stroke icons (24×24 grid, 1.75 stroke, currentColor). Decorative by default (aria-hidden).
+// Inline line icons: 24×24 grid, stroke 1.75 (set on the <svg>), round caps, currentColor (DESIGN.md §7).
+// Decorative by default (aria-hidden). A definition is either one path ("M…", stroked) or inner SVG
+// markup ("<…>") for icons that need circles, rects or a filled part. Artwork follows
+// design/mockups/final/sprite.svg; older names stay as aliases so existing views keep working.
 import type { JSX } from 'preact';
 
-const PATHS = {
-  home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z',
-  list: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
-  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
-  wallet: 'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2zM16 14.5h.01',
-  more: 'M5 12h.01M12 12h.01M19 12h.01',
-  eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
-  eyeOff: 'M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2',
-  back: 'M15 18l-6-6 6-6',
-  chevronRight: 'M9 6l6 6-6 6',
-  chevronDown: 'M6 9l6 6 6-6',
-  search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3',
-  x: 'M18 6 6 18M6 6l12 12',
-  upload: 'M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3',
-  download: 'M12 4v12M7 11l5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3',
-  refresh: 'M20 11a8 8 0 0 0-14.9-3.9M4 4v4h4M4 13a8 8 0 0 0 14.9 3.9M20 20v-4h-4',
-  check: 'M5 12.5l4.5 4.5L19 7',
-  plus: 'M12 5v14M5 12h14',
-  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
-  edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
-  alert: 'M12 3 2 20h20zM12 10v4M12 17h.01',
-  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01',
-  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
-  copy: 'M9 9h10v11H9zM5 15V4h10',
-  tag: 'M3 12V4h8l10 10-8 8zM7.5 8h.01',
-  repeat: 'M17 2l3 3-3 3M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3M20 13v2a4 4 0 0 1-4 4H4',
-  settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
-  cloudOff: 'M3 3l18 18M8 6.3A6 6 0 0 1 17.7 10H18a4 4 0 0 1 2.4 7.2M17 19H7a5 5 0 0 1-1.6-9.7',
-  filter: 'M3 5h18l-7 8v6l-4 2v-8z',
-  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
-  bank: 'M3 10h18L12 4zM5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18',
-  file: 'M14 3H6v18h12V7zM14 3v4h4',
-  folder: 'M3 6h6l2 2h10v11H3z',
-  layers: 'M12 3 2 8.5 12 14l10-5.5zM2 15.5 12 21l10-5.5',
-  sparkle: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6',
-  database: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
-  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+const house = '<path d="M3.5 10.2 12 3.5l8.5 6.7"/><path d="M5.5 8.8V19a1.5 1.5 0 0 0 1.5 1.5h3v-5.5h4v5.5h3a1.5 1.5 0 0 0 1.5-1.5V8.8"/>';
+const wallet = '<path d="M18.5 7.5V5.8a1.8 1.8 0 0 0-2.2-1.7L5 6.6A2 2 0 0 0 3.5 8.5"/><rect x="3.5" y="7.5" width="17" height="12.5" rx="2.5"/><path d="M20.5 11.5h-3.2a2 2 0 0 0 0 4h3.2"/>';
+const arrowsLeftRight = '<path d="M7.5 3.5 4 7l3.5 3.5"/><path d="M4 7h15"/><path d="m16.5 13.5 3.5 3.5-3.5 3.5"/><path d="M20 17H5"/>';
+const chartBar = '<path d="M4 4v14.5A1.5 1.5 0 0 0 5.5 20H20"/><path d="M8.5 16v-4"/><path d="M12.5 16V8"/><path d="M16.5 16v-6"/>';
+const ellipsisCircle = '<circle cx="12" cy="12" r="8.5"/><circle cx="8.2" cy="12" r=".7" fill="currentColor"/><circle cx="12" cy="12" r=".7" fill="currentColor"/><circle cx="15.8" cy="12" r=".7" fill="currentColor"/>';
+const ellipsis = '<circle cx="5.5" cy="12" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><circle cx="18.5" cy="12" r="1.1" fill="currentColor"/>';
+const eye = '<path d="M2.5 12.3a.9.9 0 0 1 0-.6C4 7.9 7.7 5.5 12 5.5s8 2.4 9.5 6.2a.9.9 0 0 1 0 .6C20 16.1 16.3 18.5 12 18.5s-8-2.4-9.5-6.2z"/><circle cx="12" cy="12" r="3"/>';
+const eyeOff = '<path d="M9.9 5.8A10 10 0 0 1 12 5.5c4.3 0 8 2.4 9.5 6.2a.9.9 0 0 1 0 .6 10.6 10.6 0 0 1-2.2 3.3"/><path d="M14.1 14.2a3 3 0 0 1-4.3-4.3"/><path d="M17 17a10.4 10.4 0 0 1-5 1.5c-4.3 0-8-2.4-9.5-6.2a.9.9 0 0 1 0-.6A10.6 10.6 0 0 1 6.9 7"/><path d="m3.5 3.5 17 17"/>';
+const chevronLeft = 'm14.5 6-6 6 6 6';
+const chevronRight = 'm9.5 6 6 6-6 6';
+const chevronDown = 'm6 9.5 6 6 6-6';
+const chevronUp = 'm6 14.5 6-6 6 6';
+const alert = '<path d="M10.3 4.3 3 17a2 2 0 0 0 1.7 3h14.6A2 2 0 0 0 21 17L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4"/><path d="M12 17h.01"/>';
+const info = '<circle cx="12" cy="12" r="8.5"/><path d="M12 16v-4.5"/><path d="M12 8h.01"/>';
+const minusCircle = '<circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/>';
+const checkCircle = '<circle cx="12" cy="12" r="8.5"/><path d="m8.2 12.3 2.6 2.6 5-5.2"/>';
+/** Partial ring ("still needed"): circle with a filled quarter, always paired with amber. */
+const ring = '<circle cx="12" cy="12" r="8.5"/><path d="M12 12V5.2A6.8 6.8 0 0 1 18.8 12z" fill="currentColor" stroke="none"/>';
+const bolt = 'M13 3 4.5 13.5H12L11 21l8.5-10.5H12z';
+const card = '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M7 14.5h3"/>';
+const piggyBank = '<path d="M18.5 6.5c-1.3 0-2.4.8-2.8 1.7A9 9 0 0 0 12.5 7.6C8 7.6 5 10.2 5 13.4c0 1.7.9 3.2 2.3 4.2V20h3v-1.5h3.4V20h3v-2.6c.9-.6 1.6-1.4 2-2.4H20v-3.5h-1.4a5 5 0 0 0-1-1.9z"/><path d="M5 12.2c-1.2-.1-2-1-2-2.2"/><path d="M15.5 11.2h.01"/>';
+const landmark = '<path d="M3.5 9.5 12 4.5l8.5 5"/><path d="M5.5 10v7.5"/><path d="M10 10v7.5"/><path d="M14 10v7.5"/><path d="M18.5 10v7.5"/><path d="M3.5 20h17"/>';
+const trayIn = '<path d="M12 3.5v10"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M4 15v3a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 18v-3"/>';
+const upload = '<path d="M12 14.5v-11"/><path d="M7.5 8 12 3.5 16.5 8"/><path d="M4 15v3a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 18v-3"/>';
+const calendar = '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/>';
+const tag = '<path d="M3.5 11.8V5a1.5 1.5 0 0 1 1.5-1.5h6.8a1.5 1.5 0 0 1 1.1.4l7.4 7.4a1.5 1.5 0 0 1 0 2.1l-6.9 6.9a1.5 1.5 0 0 1-2.1 0l-7.4-7.4a1.5 1.5 0 0 1-.4-1.1z"/><circle cx="8.3" cy="8.3" r="1.2"/>';
+const split = '<path d="M12 20.5V13L5.5 6.5"/><path d="m12 13 6.5-6.5"/><path d="M5 10.5V6h4.5"/><path d="M19 10.5V6h-4.5"/>';
+const note = '<path d="M14.5 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14.5 3.5V8H19"/><path d="M8.5 12.5h7"/><path d="M8.5 16h5"/>';
+const rules = '<path d="M11 6.5h9"/><path d="M11 12h9"/><path d="M11 17.5h9"/><path d="m3.8 6.6 1.4 1.4 2.6-2.8"/><path d="m3.8 12.1 1.4 1.4 2.6-2.8"/><path d="m3.8 17.6 1.4 1.4 2.6-2.8"/>';
+const link = '<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>';
+const sliders = '<path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/>';
+const contrast = '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/>';
+const database = '<ellipse cx="12" cy="6" rx="7.5" ry="2.5"/><path d="M4.5 6v12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5V6"/><path d="M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/>';
+const search = '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>';
+const clock = '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>';
+const refresh = '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>';
+const lock = '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>';
+const trash = '<path d="M4.5 6.5h15"/><path d="M9.5 6.5v-2h5v2"/><path d="m6.5 6.5 1 13a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5l1-13"/><path d="M10.2 10.5v6"/><path d="M13.8 10.5v6"/>';
+const list = '<path d="M9 7h11"/><path d="M9 12h11"/><path d="M9 17h11"/><circle cx="4.8" cy="7" r=".9" fill="currentColor"/><circle cx="4.8" cy="12" r=".9" fill="currentColor"/><circle cx="4.8" cy="17" r=".9" fill="currentColor"/>';
+const history = '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/><path d="M12 8v4.2l2.8 1.8"/>';
+const avg = '<path d="M4 4v14.5A1.5 1.5 0 0 0 5.5 20H20"/><path d="M8.5 16.5v-3"/><path d="M12.5 16.5v-9"/><path d="M16.5 16.5v-6"/><path d="M7 10.5h13" stroke-dasharray=".01 3"/>';
+const x = '<path d="m6.5 6.5 11 11"/><path d="m17.5 6.5-11 11"/>';
+const plus = '<path d="M12 5v14"/><path d="M5 12h14"/>';
+const undo = '<path d="M8.5 13.5 4 9l4.5-4.5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>';
+const redo = '<path d="M15.5 13.5 20 9l-4.5-4.5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>';
+const check = 'M5 12.5 9.5 17 19 7.5';
+const trend = '<path d="M3.5 17 9 11.5l3.5 3.5 8-8"/><path d="M15 7h5.5v5.5"/>';
+
+const ICONS = {
+  // tabs (DESIGN.md §7)
+  house, wallet, arrowsLeftRight, chartBar, ellipsisCircle,
+  // toolbar
+  eye, eyeOff, ellipsis,
+  // chevrons and arrows
+  chevronLeft, chevronRight, chevronDown, chevronUp,
+  arrowDownRight: '<path d="m7 7 10 10"/><path d="M17 8.5V17H8.5"/>',
+  arrowUpRight: '<path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/>',
+  arrowsLeftRightH: '<path d="M16.5 4.5 20 8l-3.5 3.5"/><path d="M20 8H6"/><path d="M7.5 12.5 4 16l3.5 3.5"/><path d="M4 16h14"/>',
   arrowUp: 'M12 19V5M6 11l6-6 6 6',
   arrowDown: 'M12 5v14M6 13l6 6 6-6',
-  swap: 'M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7',
-  note: 'M5 4h14v16H5zM9 9h6M9 13h6M9 17h3',
-  card: 'M3 6h18v12H3zM3 10h18M7 15h3',
-  piggy: 'M5 11a7 6 0 0 1 12.5-3.5L20 7v4l1.5 1v3H19a7 7 0 0 1-2 2v3h-3v-2h-4v2H7v-3.5A6 6 0 0 1 5 11zM15 10h.01',
-  trend: 'M3 17l6-6 4 4 8-8M15 7h6v6',
+  trend,
+  // status (always paired with a colour and a word)
+  alert, info, minusCircle, checkCircle, ring, partialRing: ring, check, bolt, clock,
+  // objects
+  card, piggyBank, landmark, trayIn, upload, calendar, tag, split, note, rules, link, sliders, contrast,
+  database, search, refresh, lock, trash, list, history, avg,
+  download: '<path d="M12 3.5v11"/><path d="m7.5 10 4.5 4.5 4.5-4.5"/><path d="M4 15v3a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 18v-3"/>',
+  file: '<path d="M14 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5z"/><path d="M14 3.5v5h5"/>',
+  folder: '<path d="M3.5 7a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  layers: '<path d="M12 3.5 3 8.5l9 5 9-5z"/><path d="m3 15.5 9 5 9-5"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  external: '<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>',
+  cloudOff: 'M3 3l18 18M8 6.3A6 6 0 0 1 17.7 10H18a4 4 0 0 1 2.4 7.2M17 19H7a5 5 0 0 1-1.6-9.7',
+  filter: sliders,
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   coins: 'M9 13a6 3 0 1 0 0-.01zM3 13v4c0 1.7 2.7 3 6 3s6-1.3 6-3v-4M9 4c3.3 0 6 1.3 6 3M15 7v4M15 7c0-1.7 2.7-3 6-3M21 4v8c0 1.4-1.8 2.5-4.3 2.9',
-  external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
-  dots: 'M12 5h.01M12 12h.01M12 19h.01',
-  // budget
-  envelope: 'M3 6h18v12H3zM3 7l9 6 9-6',
-  undo: 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
-  redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
-  snooze: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
-  pie: 'M12 3a9 9 0 1 0 9 9h-9zM15 2.6a9 9 0 0 1 6.4 6.4H15z',
-  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
-  checkCircle: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l2.7 2.7L16 9.8',
-  minusCircle: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12h8',
-  wand: 'M4 20 15 9M14 3v3M19 5l-2 2M21 10h-3M9 4l1.5 1.5',
   coinStack: 'M5 6a7 3 0 1 0 14 0a7 3 0 1 0-14 0zM5 6v4c0 1.66 3.13 3 7 3s7-1.34 7-3V6M5 10v4c0 1.66 3.13 3 7 3s7-1.34 7-3v-4M5 14v4c0 1.66 3.13 3 7 3s7-1.34 7-3v-4',
+  sparkle: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6',
+  settings: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  repeat: '<path d="m17 3.5 3 3-3 3"/><path d="M4 11.5v-1a4 4 0 0 1 4-4h12"/><path d="m7 20.5-3-3 3-3"/><path d="M20 12.5v1a4 4 0 0 1-4 4H4"/>',
+  snooze: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
+  pie: '<path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z"/><path d="M15 3a8.5 8.5 0 0 1 6 6h-6z"/>',
+  target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12h.01"/>',
+  wand: 'M4 20 15 9M14 3v3M19 5l-2 2M21 10h-3M9 4l1.5 1.5',
+  x, plus, undo, redo,
+  // aliases kept for existing views (same artwork as the new names)
+  home: house,
+  envelope: wallet,          // Budget is a wallet, never an envelope (DESIGN.md §7)
+  chart: chartBar,
+  swap: arrowsLeftRight,
+  more: ellipsisCircle,
+  dots: '<circle cx="12" cy="5.5" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><circle cx="12" cy="18.5" r="1.1" fill="currentColor"/>',
+  back: chevronLeft,
+  bank: landmark,
+  piggy: piggyBank,
+  zap: bolt,
 } satisfies Record<string, string>;
 
-export type IconName = keyof typeof PATHS;
+export type IconName = keyof typeof ICONS;
+
+/** All icon names (for galleries and tests). */
+export const ICON_NAMES = Object.keys(ICONS) as IconName[];
 
 export function Icon(props: { name: IconName; size?: number; class?: string; label?: string; strokeWidth?: number }): JSX.Element {
   const size = props.size ?? 20;
+  const def: string = ICONS[props.name] ?? ICONS.info;
+  const markup = def.startsWith('<');
   return (
     <svg
-      class={`icon${props.class ? ` ${props.class}` : ''}`}
+      class={`icon i${props.class ? ` ${props.class}` : ''}`}
       width={size}
       height={size}
       viewBox="0 0 24 24"
@@ -80,8 +127,9 @@ export function Icon(props: { name: IconName; size?: number; class?: string; lab
       role={props.label ? 'img' : undefined}
       aria-label={props.label}
       focusable="false"
+      dangerouslySetInnerHTML={markup ? { __html: def } : undefined}
     >
-      <path d={PATHS[props.name]} />
+      {markup ? null : <path d={def} />}
     </svg>
   );
 }

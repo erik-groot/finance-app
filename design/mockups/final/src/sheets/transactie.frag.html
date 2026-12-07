@@ -1,0 +1,47 @@
+<!-- Transaction sheet (DESIGN §6 Sheet, §8 Transacties): medium detent, content height; covers the tab bar; list behind under the scrim.
+     Nothing to confirm (each row opens its own picker and applies at once), so no header action. -->
+<div class="sheet-scrim"></div>
+<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t" style="--cat-tile-l:#FFECE3;--cat-tile-d:#3B2921">
+  <div class="sheet-grabber"></div>
+  <header class="sheet-head">
+    <a class="btn-round hit" href="transacties.html" aria-label="Sluiten"><svg class="i"><use href="#i-x"/></svg></a>
+    <h2 class="sheet-title" id="sh-t">Transactie</h2>
+    <span class="head-spacer" aria-hidden="true"></span>
+  </header>
+  <div class="sheet-body">
+    <div class="sheet-hero">
+      <span class="tile tile-lg">🍽️</span>
+      <h3 class="sh-name">Restaurant De Haven</h3>
+      <div class="hero-num amt"><span class="cur">€</span>-86<span class="cents">,50</span></div>
+      <p class="sh-sub">Dinsdag 17 november · Creditcard</p>
+    </div>
+
+    <section class="card list tx-actions">
+      <a class="lrow" href="#">
+        <span class="tile tile-neutral lrow-tile"><svg class="i"><use href="#i-tag"/></svg></span>
+        <span class="lrow-title">Categorie</span>
+        <span class="lrow-value cat-value"><span class="tile tile-xs">🍽️</span>Uit eten</span>
+        <span class="row-chev"><svg class="i"><use href="#i-chev-r"/></svg></span>
+      </a>
+      <a class="lrow" href="splitsen.html">
+        <span class="tile tile-neutral lrow-tile"><svg class="i"><use href="#i-split"/></svg></span>
+        <span class="lrow-title">Splitsen</span>
+        <span class="row-chev"><svg class="i"><use href="#i-chev-r"/></svg></span>
+      </a>
+      <label class="lrow">
+        <span class="tile tile-neutral lrow-tile"><svg class="i"><use href="#i-swap"/></svg></span>
+        <span class="lrow-title">Overboeking</span>
+        <span class="switch"><input type="checkbox" aria-label="Markeer als overboeking"><i></i></span>
+      </label>
+      <label class="lrow">
+        <span class="tile tile-neutral lrow-tile"><svg class="i"><use href="#i-note"/></svg></span>
+        <span class="lrow-title note-field">Notitie toevoegen</span>
+      </label>
+    </section>
+    <p class="list-foot">Een overboeking tussen je eigen rekeningen telt niet mee als uitgave.</p>
+
+    <button class="card list no-tiles disclosure" aria-expanded="false">
+      <span class="lrow"><span class="lrow-title">Technische details</span><span class="row-chev"><svg class="i"><use href="#i-chev-d"/></svg></span></span>
+    </button>
+  </div>
+</section>

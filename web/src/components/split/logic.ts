@@ -1,5 +1,6 @@
 // Pure helpers for split transactions (docs/SPLITS.md): the split editor's lines, the remainder, validation,
-// and the rule template in percent. No DOM and no signals, so everything here is unit testable in Node.
+// and the rule template in percent. Messages call split parts "delen"; "regel" only means a categorisation rule
+// (DESIGN §9b). No DOM and no signals, so everything here is unit testable in Node.
 //
 // Sign handling: the editor shows amounts in the transaction's own direction. For an outflow of € 74,80 the
 // user types "12,40" and the line becomes -1240 cents; an explicit minus ("-5") books that line the other way
@@ -138,25 +139,25 @@ export function checkSplit(lines: SplitLineDraft[], amountCents: number): SplitC
   let problem: string | null = null;
   if (invalidKeys.length > 0) {
     const pos = lines.findIndex((l) => l.key === invalidKeys[0]) + 1;
-    problem = `Het bedrag op regel ${pos} klopt niet. Gebruik bijvoorbeeld 12,50 of 30-4,95.`;
+    problem = `Het bedrag van deel ${pos} klopt niet. Gebruik bijvoorbeeld 12,50 of 30-4,95.`;
   } else if (out.length < 2) {
-    problem = 'Verdeel het bedrag over minstens twee regels.';
+    problem = 'Verdeel het bedrag over minstens twee delen.';
   } else if (rem !== 0) {
     const shown = rem * txSign(amountCents);
     problem = shown > 0 ? `Er is nog ${formatCents(shown)} te verdelen.` : `Er is ${formatCents(-shown)} te veel verdeeld.`;
   }
   const warning = uncategorized > 0
-    ? `${uncategorized === 1 ? '1 regel heeft' : `${uncategorized} regels hebben`} geen categorie en ${uncategorized === 1 ? 'telt' : 'tellen'} als niet gecategoriseerd.`
+    ? `${uncategorized === 1 ? '1 deel heeft' : `${uncategorized} delen hebben`} geen categorie en ${uncategorized === 1 ? 'telt' : 'tellen'} als zonder categorie.`
     : null;
   const mixedSign = out.some((l) => Math.sign(l.amountCents) !== txSign(amountCents));
   // The server only remembers a split it can turn into a template (docs/SPLITS.md rule 7): every line with a
   // category, all lines the same way as the transaction, and every line big enough for a share.
   const rememberProblem = uncategorized > 0
-    ? 'Kan alleen als elke regel een categorie heeft'
+    ? 'Kan alleen als elk deel een categorie heeft'
     : mixedSign
-      ? 'Een verdeling met een regel die de andere kant op gaat kan niet onthouden worden'
+      ? 'Een verdeling met een deel dat de andere kant op gaat kan niet onthouden worden'
       : problem === null && templateShares(out.map((l) => l.amountCents), amountCents) === null
-        ? 'Een regel is te klein om als deel van de verdeling te onthouden'
+        ? 'Een deel is te klein om in een regel te onthouden'
         : null;
   return { remainderCents: rem, invalidKeys, nonZero: out.length, uncategorized, mixedSign, problem, warning, rememberProblem, lines: out };
 }

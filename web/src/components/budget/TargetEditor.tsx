@@ -10,7 +10,7 @@ import { Icon } from '../icons.tsx';
 import { Button, cx, Field, Segmented, Toggle } from '../ui.tsx';
 import { deleteTarget, saveTarget } from './actions.ts';
 import { centsToEdit, describeTarget, evalAmountExpression, targetError } from './logic.ts';
-import { AmountInput } from './parts.tsx';
+import { AmountInput, AmtText } from './parts.tsx';
 
 const WEEKDAY_CHIPS: Array<{ day: number; label: string }> = [
   { day: 1, label: 'ma' }, { day: 2, label: 'di' }, { day: 3, label: 'wo' }, { day: 4, label: 'do' },
@@ -118,8 +118,8 @@ export function TargetEditor(props: {
         <div class="suggestion">
           <Icon name="sparkle" size={18} />
           <div class="grow">
-            <div><strong>Voorstel:</strong> {describeTarget(s.suggested)}</div>
-            <small class="hint">{s.reason}</small>
+            <div><strong>Voorstel:</strong> <AmtText text={describeTarget(s.suggested)} /></div>
+            <small class="hint"><AmtText text={s.reason} /></small>
           </div>
           <Button small onClick={() => { setF(fromInput(s.suggested)); setError(null); }}>Gebruiken</Button>
         </div>
@@ -199,7 +199,7 @@ export function TargetEditor(props: {
         </>
       )}
 
-      <p class="target-preview" aria-live="polite"><Icon name="target" size={18} /> <span>{describeTarget(input)}</span></p>
+      <p class="target-preview" aria-live="polite"><Icon name="target" size={18} /> <span><AmtText text={describeTarget(input)} /></span></p>
       {error && <p class="field-error" role="alert"><Icon name="alert" size={14} /> {error}</p>}
       <div class="form-actions form-actions-split">
         {props.target && <Button variant="danger" small icon="trash" onClick={remove} disabled={busy}>Doel verwijderen</Button>}
