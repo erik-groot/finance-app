@@ -8,6 +8,7 @@ import { addDays, dateInZone, isValidDate } from '../../shared/dates.ts';
 import { all, get, run, transaction, type Db } from '../db/db.ts';
 import { HttpError } from '../http/router.ts';
 import { DEFAULT_MIC, fetchEuronextHistory } from './euronext.ts';
+import { fetchFtFundHistory } from './ft.ts';
 
 export type QuoteKind = Position['quoteKind'];
 export type PriceSource = Position['priceSource'];
@@ -42,7 +43,7 @@ export function positionValueCents(quantity: number, price: number, quoteKind: Q
 
 // ---------- securities ----------
 
-interface SecurityRow { id: number; isin: string; name: string | null; mic: string | null; price_source: PriceSource; quote_kind: QuoteKind }
+interface SecurityRow { id: number; isin: string; name: string | null; mic: string | null; currency: string; price_source: PriceSource; quote_kind: QuoteKind }
 
 export interface SecurityInput {
   isin: string;
@@ -265,8 +266,10 @@ export function writeComputedSnapshots(db: Db, todayDate: string, accountIds?: n
 }
 
 /**
- * Fetch the last 10 days of Euronext prices for every Euronext-priced security held in a position, then
- * write computed snapshots for the investment accounts. `updated` = securities that received prices.
+ * Fetch the last 10 days of prices for every automatically priced security held in a position, then write
+ * computed snapshots for the investment accounts. Euronext is asked first; a security it has no quotes for
+ * (an unlisted fund that trades at its NAV) is looked up at FT Markets. `updated` = securities that
+ * received prices.
  */
 export async function refreshPrices(ctx: AppContext & { fetchImpl?: typeof fetch; now?: () => Date }): Promise<{ updated: number; errors: string[] }> {
   const { db, config } = ctx;
@@ -285,12 +288,17 @@ export async function refreshPrices(ctx: AppContext & { fetchImpl?: typeof fetch
     const mic = s.mic ?? DEFAULT_MIC;
     const label = s.name ? `${s.name} (${s.isin})` : s.isin;
     try {
-      const points = await fetchEuronextHistory(s.isin, mic, from, todayDate, ctx.fetchImpl);
+      let source = 'euronext';
+      let points = await fetchEuronextHistory(s.isin, mic, from, todayDate, ctx.fetchImpl);
       if (points.length === 0) {
-        errors.push(`Geen koersen gevonden voor ${label} op ${mic}. Controleer de beurs (MIC) of voer de koers handmatig in.`);
+        source = 'ft';
+        points = await fetchFtFundHistory(s.isin, s.currency || 'EUR', from, todayDate, ctx.fetchImpl);
+      }
+      if (points.length === 0) {
+        errors.push(`Geen koersen gevonden voor ${label} op ${mic} en ook niet bij FT Markets. Controleer de beurs (MIC) of voer de koers handmatig in.`);
         continue;
       }
-      storePrices(db, s.id, points, 'euronext');
+      storePrices(db, s.id, points, source);
       updated++;
     } catch (err) {
       errors.push(`Koers ophalen mislukt voor ${label}: ${err instanceof Error ? err.message : String(err)}`);

@@ -12,7 +12,7 @@ Een persoonlijke financiën-app die thuis op je eigen Mac mini draait. Al je Rab
 - **Rekeningen**: betaalrekening, spaarrekening, creditcard, beleggingsrekening, contant geld en leningen. Saldi worden berekend of handmatig ingevuld.
 - **Automatische bankkoppeling** voor je Rabobank-betaalrekening via Enable Banking (PSD2): drie keer per dag, plus een knop "Nu verversen".
 - **Importeren** van Rabobank-exports (betaal- en spaarrekening, creditcard, beleggen) en CAMT.053. Hetzelfde bestand twee keer importeren is geen probleem: dubbele transacties worden herkend.
-- **Beleggingen**: posities per fonds, dagelijkse koersen van Euronext en handmatige waarderingen.
+- **Beleggingen**: posities per fonds, dagelijkse koersen (Euronext, en voor niet-genoteerde fondsen de dagwaarde via FT Markets) en handmatige waarderingen.
 - **Backups**: elke nacht automatisch, plus een export van al je transacties als CSV (opent in Excel en Numbers).
 
 ## Snel starten
@@ -82,7 +82,7 @@ De export bevat geen saldo. Leg na de eerste import één keer het **openstaande
 2. Kies als periode **Max** en klik op **Exporteren als .csv**.
 3. Importeer het bestand in de app.
 
-Vul daarnaast in de app je posities in (fonds en aantal), of vul de waarde van je beleggingsrekening af en toe handmatig in. Voor fondsen die op Euronext genoteerd staan, haalt de app elke werkdag de slotkoers op.
+Vul daarnaast in de app je posities in (fonds en aantal), of vul de waarde van je beleggingsrekening af en toe handmatig in. De app haalt elke werkdag de koers op: de slotkoers van Euronext, en voor fondsen zonder beursnotering (zoals indexfondsen die je via de bank tegen dagwaarde koopt) de dagwaarde via FT Markets.
 
 ## Bankkoppeling
 
@@ -102,7 +102,7 @@ Terugzetten staat in [docs/SETUP.md](docs/SETUP.md#backups).
 
 - Al je gegevens staan in één bestand op je Mac mini (`data/finance.db`). Er is geen account, geen cloud en geen tracking.
 - De app is alleen bereikbaar via je eigen Tailscale-netwerk. Wie de app gebruikt, wordt herkend aan zijn Tailscale-login. Met `ALLOWED_LOGINS` in `.env` beperk je de toegang tot specifieke accounts.
-- De app praat alleen met Enable Banking (om je banktransacties op te halen) en met Euronext (om koersen op te halen; daarbij gaan alleen fondscodes mee).
+- De app praat alleen met Enable Banking (om je banktransacties op te halen) en met Euronext en FT Markets (om koersen op te halen; daarbij gaan alleen fondscodes mee).
 - **Deze repository is openbaar.** Zet nooit `.env`, de map `data/` of je `.pem`-sleutel in git. Ze staan in `.gitignore`. Controleer dat zo blijft voordat je iets commit.
 
 ## Ontwikkelen

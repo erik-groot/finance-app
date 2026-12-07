@@ -6,7 +6,7 @@ Self-hosted personal finance PWA for one user. Runs on a Mac mini, reachable onl
 iPhone / MacBook (Tailscale) ──HTTPS──> tailscale serve :8445 ──> Node 26 (127.0.0.1:4500) ──> SQLite (data/finance.db)
                                                                     │
                                                                     ├─> Enable Banking API (Rabobank PSD2, free restricted mode)
-                                                                    └─> Euronext (end-of-day prices for listed ISINs)
+                                                                    └─> Euronext (end-of-day prices for listed ISINs), FT Markets (NAVs of unlisted funds)
 ```
 
 ## Principles
@@ -92,6 +92,7 @@ iPhone / MacBook (Tailscale) ──HTTPS──> tailscale serve :8445 ──> No
 ### server/investments
 
 - `euronext.ts`: `fetchEuronextHistory(isin: string, mic: string, from: string, to: string, fetchImpl?): Promise<Array<{date, close}>>`. GET `https://live.euronext.com/en/ajax/AwlHistoricalPrice/getFullDownloadAjax/{ISIN}-{MIC}?format=csv&decimal_separator=.&date_form=d/m/Y&op=&adjusted=Y&base100=&startdate=YYYY-MM-DD&enddate=YYYY-MM-DD`. The response has 3 preamble lines, `;`-separated, `dd/mm/yyyy` dates, and an unlabeled trailing vwap column. Defensive parsing; an empty result is not an error.
+- `ft.ts`: `fetchFtFundHistory(isin, currency, from, to, fetchImpl?)`. Fallback for funds Euronext has no quotes for (unlisted funds that trade at NAV). GET `https://markets.ft.com/data/funds/tearsheet/historical?s={ISIN}:{CUR}` and parse the HTML table of the last ~30 days; stored with price source `ft`.
 - `positions.ts`: `listPositions(db, accountId?)`, `upsertPosition(db, input)`, `updatePosition`, `deletePosition`, `setManualPrice(db, isin, date, price)`, `applyTrades(db, accountId, trades: ParsedTrade[], importId)` (stores `investment_trades`, recomputes positions from buy/sell quantities when trades cover the history), `refreshPrices(ctx): Promise<{updated, errors}>` (fetches the last 10 days for each euronext security, then writes a `computed` snapshot per investment account = Σ quantity × price, with `percent_of_nominal` = nominal × price / 100).
 
 ## HTTP API
