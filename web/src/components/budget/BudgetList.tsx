@@ -12,7 +12,8 @@ import { buildHash } from '../../lib/route.ts';
 import { CategoryTile, categoryLabel } from '../CategoryTile.tsx';
 import { Icon } from '../icons.tsx';
 import { cx, EmptyState } from '../ui.tsx';
-import { hiddenRows, progressParts, rowMeta, type BudgetView, VIEW_LABELS, visibleGroups } from './logic.ts';import { AvailAmount, BudgetBar, MetaLine, rowAriaLabel } from './parts.tsx';
+import { hiddenRows, progressParts, duePill, rowMeta, type BudgetView, VIEW_LABELS, visibleGroups } from './logic.ts';
+import { AvailAmount, BudgetBar, DueTag, MetaLine, rowAriaLabel } from './parts.tsx';
 
 export function BudgetRow(props: {
   row: BudgetCategoryRow;
@@ -26,12 +27,14 @@ export function BudgetRow(props: {
 }): JSX.Element {
   const r = props.row;
   const meta = rowMeta(r, { month: props.month, editable: props.editable && !!props.onCover });
+  const due = duePill(r, props.month);
   const bar = props.showBar && progressParts(r, props.dayFraction) !== null;
   return (
     <div class={cx('brow', props.muted && 'is-muted-row', !bar && !meta && 'brow-solo')}>
       <CategoryTile name={r.name} color={r.color} />
-      <button type="button" class="brow-name" aria-label={rowAriaLabel(r, meta)} onClick={() => props.onOpen(r.id)}>
+      <button type="button" class="brow-name" aria-label={rowAriaLabel(r, meta, due)} onClick={() => props.onOpen(r.id)}>
         {categoryLabel(r.name)}
+        <DueTag due={due} />
         {r.note && <Icon name="note" size={14} class="brow-note" />}
       </button>
       <AvailAmount row={r} class="brow-amt" />

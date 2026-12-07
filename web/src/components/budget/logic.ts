@@ -5,7 +5,7 @@ import type {
 } from '../../../../shared/types.ts';
 import { addMonths, isValidDate, isValidMonth, lastDayOfMonth, monthOf } from '../../../../shared/dates.ts';
 import { formatCents } from '../../../../shared/money.ts';
-import { fmtMonth, fmtMonthShort, MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG } from '../../lib/format.ts';
+import { fmtMonth, fmtMonthShort, MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, WEEKDAYS_SHORT } from '../../lib/format.ts';
 import { splitEmoji } from '../../lib/colors.ts';
 import { buildHash, intQuery } from '../../lib/route.ts';
 
@@ -278,6 +278,35 @@ export function shortDue(date: string, month: string): string {
 export function isDatedTarget(t: Target): boolean {
   if (t.type === 'balance') return t.dueDate !== null;
   return (t.cadence ?? 'monthly') !== 'monthly' || t.day !== null;
+}
+
+/** Due-date pill next to the category name: when a fixed cost or true expense is charged. */
+export interface DuePill { text: string; label: string }
+
+/**
+ * From the category's "Nodig voor uitgaven" target: monthly on a day → '6e', weekly → 'ma', yearly / every N
+ * months → this period's due date ('23 sep'). Null without a dated need target,
+ * for a monthly target without a day (due "deze maand"), a balance target, or a one-off target past its date.
+ */
+export function duePill(row: Pick<BudgetCategoryRow, 'target' | 'progress'>, month: string): DuePill | null {
+  const t = row.target;
+  if (!t || t.type !== 'need' || row.progress?.expired) return null;
+  const cadence = t.cadence ?? 'monthly';
+  if (cadence === 'monthly') {
+    return t.day === null ? null : { text: `${t.day}e`, label: `elke maand op de ${t.day}e` };
+  }
+  if (cadence === 'weekly') {
+    return t.day === null ? null : { text: WEEKDAYS_SHORT[t.day] ?? '', label: `elke ${WEEKDAYS_LONG[t.day] ?? ''}` };
+  }
+  const due = row.progress?.dueDate ?? t.dueDate;
+  if (!due) return null;
+  // A yearly date is always within the coming 12 months, so '23 sep' is unambiguous; only a date a year or more
+  // away (or in the past) carries its year.
+  const ahead = (Number(due.slice(0, 4)) - Number(month.slice(0, 4))) * 12 + Number(due.slice(5, 7)) - Number(month.slice(5, 7));
+  const year = ahead >= 12 || ahead < 0 ? ` ${due.slice(0, 4)}` : '';
+  const day = Number(due.slice(8, 10));
+  const m = Number(due.slice(5, 7)) - 1;
+  return { text: `${day} ${MONTHS_SHORT[m] ?? ''}${year}`, label: `vervalt op ${day} ${MONTHS_LONG[m] ?? ''}${year}` };
 }
 
 // ---------- data-generated copy (meta lines, verdicts) ----------

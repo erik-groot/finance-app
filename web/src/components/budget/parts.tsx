@@ -8,7 +8,7 @@ import { hideAmounts } from '../../state.ts';
 import { Icon } from '../icons.tsx';
 import { Amount, cx } from '../ui.tsx';
 import {
-  activeProgress, amountPreview, autoNeedCents, autoNeedKind, eur, needSplit, splitAmounts, progressParts, type RowMeta, rtaBreakdownRows, rtaVerdict,
+  activeProgress, amountPreview, type DuePill, autoNeedCents, autoNeedKind, eur, needSplit, splitAmounts, progressParts, type RowMeta, rtaBreakdownRows, rtaVerdict,
   type Seg, segText,
 } from './logic.ts';
 
@@ -303,6 +303,13 @@ function textCh(text: string): number {
 }
 
 /** aria label for a whole budget row: name, Beschikbaar and the meta line. */
-export function rowAriaLabel(row: BudgetCategoryRow, meta: RowMeta | null): string {
-  return [row.name, `beschikbaar ${formatCents(row.availableCents)}`, meta ? segText(meta.segs) : ''].filter(Boolean).join(', ');
+export function rowAriaLabel(row: BudgetCategoryRow, meta: RowMeta | null, due: DuePill | null = null): string {
+  return [row.name, due?.label ?? '', `beschikbaar ${formatCents(row.availableCents)}`, meta ? segText(meta.segs) : ''].filter(Boolean).join(', ');
+}
+
+/** The small date pill after a category name ('6e', '23 sep'): when the fixed cost or true expense is due. */
+export function DueTag(props: { due: DuePill | null }): JSX.Element | null {
+  if (!props.due) return null;
+  // A plain space before the pill (no margin): when the pill wraps to the next line it starts flush with the name.
+  return <>{' '}<span class="due-tag" title={props.due.label} aria-hidden="true">{props.due.text}</span></>;
 }

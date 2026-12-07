@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import type { BudgetCategoryRow, BudgetGroupRow, BudgetMonthResponse, Target, TargetProgress } from '../../shared/types.ts';
 import { addMonths } from '../../shared/dates.ts';
 import {
-  amountPreview, applyAssignedLocally, autoNeedCents, autoNeedKind, budgetHash, budgetKeyAction, categoryNeed, centsToEdit, coverSources, describeTarget,
+  amountPreview, applyAssignedLocally, autoNeedCents, autoNeedKind, budgetHash, budgetKeyAction, categoryNeed, centsToEdit, coverSources, describeTarget, duePill,
   DESK_MEDIA_QUERY, DESK_MIN_WIDTH, evalAmountExpression, evalAssignInput, findRow, flatRows, futureShortfall, groupNeed, groupOf, groupSummary, halfNeed,
   hiddenRows, isBeforeStart, isPaid, KEY_CONTROL_SELECTOR, KEY_OVERLAY_SELECTOR, keyFocus, type KeyFocus, landingMonth, matchesView, monthDayFraction,
   monthSubtitle, monthTitle, moveIsAssign, moveKindLabel, nameLabel, nameList, needSplit, neighbourMonth, nextNeedId, outcomeOfChanges, parseBudgetQuery,
@@ -240,6 +240,20 @@ test('monthDayFraction, shortDue, isPaid', () => {
   assert.equal(isPaid(row({ id: 1, assignedCents: 2800, activityCents: -2800 })), true);
   assert.equal(isPaid(row({ id: 1, assignedCents: 2800 })), false);
   assert.equal(isPaid(row({ id: 1, assignedCents: 2800, activityCents: -2800, target: target(), progress: progress({ requiredCents: 5000, underfundedCents: 2200 }) })), false, 'still missing money');
+});
+
+test('duePill: monthly day, weekday, yearly / custom due date; nothing without a dated need target', () => {
+  const r = (t: Partial<Target> | null, p: Partial<TargetProgress> | null = null) => row({ id: 1, target: t ? target(t) : null, progress: p ? progress(p) : null });
+  assert.deepEqual(duePill(r({ day: 6 }), '2026-12'), { text: '6e', label: 'elke maand op de 6e' });
+  assert.equal(duePill(r({ day: null }), '2026-12'), null, 'monthly without a day: due "deze maand"');
+  assert.deepEqual(duePill(r({ cadence: 'weekly', day: 1 }), '2026-12'), { text: 'ma', label: 'elke maandag' });
+  assert.deepEqual(duePill(r({ cadence: 'yearly', dueDate: '2027-03-06' }, { dueDate: '2027-03-06' }), '2026-12'), { text: '6 mrt', label: 'vervalt op 6 maart' });
+  // the period's due date from the server wins over the stored first due date (a repeating target moved on)
+  assert.equal(duePill(r({ cadence: 'yearly', dueDate: '2025-09-23' }, { dueDate: '2026-09-23' }), '2026-01')?.text, '23 sep');
+  assert.deepEqual(duePill(r({ cadence: 'custom', everyN: 18, dueDate: '2028-06-01' }), '2026-12'), { text: '1 jun 2028', label: 'vervalt op 1 juni 2028' });
+  assert.equal(duePill(r({ cadence: 'yearly', dueDate: '2026-09-23', repeat: false }, { dueDate: '2026-09-23', expired: true }), '2026-12'), null);
+  assert.equal(duePill(r({ type: 'balance', cadence: null, dueDate: '2027-06-01' }), '2026-12'), null);
+  assert.equal(duePill(r(null), '2026-12'), null);
 });
 
 test('rowMeta: data-generated meta lines (DESIGN.md §6 copy)', () => {
