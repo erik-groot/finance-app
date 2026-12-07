@@ -84,6 +84,12 @@
 .brow-name:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 14px; }
 .brow:has(> .brow-name:active) { background: var(--press); }
 @media (hover: hover) { .brow:has(> .brow-name:hover) { background: color-mix(in srgb, var(--ink) 2.5%, transparent); } }
+/* due-date pill after the name ('6e', '23 sep'): quiet, never wraps, sits on the text baseline */
+.due-tag {
+  display: inline-block; padding: 0 6px; border-radius: 6px; background: var(--sunken); color: var(--ink-2);
+  font: 500 0.75rem/1.25rem var(--font); font-variant-numeric: tabular-nums; white-space: nowrap; vertical-align: 1px;
+}
+.is-muted-row .due-tag { color: var(--ink-3); }
 .brow-note { display: inline-block; width: 14px; height: 14px; margin-left: 6px; vertical-align: -1px; color: var(--ink-3); }
 .brow-amt { grid-area: amt; justify-self: end; text-align: right; font: var(--t-body); font-weight: 500; white-space: nowrap; }
 .brow-amt.amt-zero { color: var(--ink-3); font-weight: 400; }

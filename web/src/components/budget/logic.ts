@@ -5,7 +5,7 @@ import type {
 } from '../../../../shared/types.ts';
 import { addMonths, isValidDate, isValidMonth, lastDayOfMonth, monthOf } from '../../../../shared/dates.ts';
 import { formatCents } from '../../../../shared/money.ts';
-import { fmtMonth, fmtMonthShort, MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG } from '../../lib/format.ts';
+import { fmtMonth, fmtMonthShort, MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG, WEEKDAYS_SHORT } from '../../lib/format.ts';
 import { splitEmoji } from '../../lib/colors.ts';
 import { buildHash, intQuery } from '../../lib/route.ts';
 
@@ -280,6 +280,35 @@ export function isDatedTarget(t: Target): boolean {
   return (t.cadence ?? 'monthly') !== 'monthly' || t.day !== null;
 }
 
+/** Due-date pill next to the category name: when a fixed cost or true expense is charged. */
+export interface DuePill { text: string; label: string }
+
+/**
+ * From the category's "Nodig voor uitgaven" target: monthly on a day → '6e', weekly → 'ma', yearly / every N
+ * months → this period's due date ('23 sep'). Null without a dated need target,
+ * for a monthly target without a day (due "deze maand"), a balance target, or a one-off target past its date.
+ */
+export function duePill(row: Pick<BudgetCategoryRow, 'target' | 'progress'>, month: string): DuePill | null {
+  const t = row.target;
+  if (!t || t.type !== 'need' || row.progress?.expired) return null;
+  const cadence = t.cadence ?? 'monthly';
+  if (cadence === 'monthly') {
+    return t.day === null ? null : { text: `${t.day}e`, label: `elke maand op de ${t.day}e` };
+  }
+  if (cadence === 'weekly') {
+    return t.day === null ? null : { text: WEEKDAYS_SHORT[t.day] ?? '', label: `elke ${WEEKDAYS_LONG[t.day] ?? ''}` };
+  }
+  const due = row.progress?.dueDate ?? t.dueDate;
+  if (!due) return null;
+  // A yearly date is always within the coming 12 months, so '23 sep' is unambiguous; only a date a year or more
+  // away (or in the past) carries its year.
+  const ahead = (Number(due.slice(0, 4)) - Number(month.slice(0, 4))) * 12 + Number(due.slice(5, 7)) - Number(month.slice(5, 7));
+  const year = ahead >= 12 || ahead < 0 ? ` ${due.slice(0, 4)}` : '';
+  const day = Number(due.slice(8, 10));
+  const m = Number(due.slice(5, 7)) - 1;
+  return { text: `${day} ${MONTHS_SHORT[m] ?? ''}${year}`, label: `vervalt op ${day} ${MONTHS_LONG[m] ?? ''}${year}` };
+}
+
 // ---------- data-generated copy (meta lines, verdicts) ----------
 
 /** A piece of a generated sentence: plain text or an amount (rendered as <span class="amt">, <b> when strong). */
@@ -536,10 +565,30 @@ export function viewCounts(groups: BudgetGroupRow[]): Record<BudgetView, number>
 export interface VisibleGroup { group: BudgetGroupRow; rows: BudgetCategoryRow[] }
 
 /** Groups with their visible rows for a view. Filtered views drop empty groups; hidden categories never show here. */
+/**
+ * Order key for sorting by due date (the date pill): monthly on a day first ('1e' on top), then weekly, then
+ * yearly / every N months by this period's due date; categories without a dated need target last.
+ */
+function dueSortKey(row: BudgetCategoryRow): string {
+  const t = row.target;
+  if (!duePill(row, '0000-01') || !t) return '3';
+  const cadence = t.cadence ?? 'monthly';
+  if (cadence === 'monthly') return `0${String(t.day).padStart(2, '0')}`;
+  if (cadence === 'weekly') return `1${t.day}`;
+  return `2${row.progress?.dueDate ?? t.dueDate}`;
+}
+
+/** Rows of a group sorted by due date; ties (and rows without a date) keep the stored order. */
+export function sortByDue(rows: BudgetCategoryRow[]): BudgetCategoryRow[] {
+  return rows.map((r, i) => ({ r, i, k: dueSortKey(r) }))
+    .sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i))
+    .map((x) => x.r);
+}
+
 export function visibleGroups(groups: BudgetGroupRow[], view: BudgetView): VisibleGroup[] {
   const out: VisibleGroup[] = [];
   for (const g of groups) {
-    const rows = g.categories.filter((c) => !c.hidden && matchesView(c, view));
+    const rows = sortByDue(g.categories.filter((c) => !c.hidden && matchesView(c, view)));
     if (rows.length === 0 && (view !== 'all' || g.categories.every((c) => c.hidden))) continue;
     out.push({ group: g, rows });
   }

@@ -11,8 +11,8 @@ import { CategoryTile, categoryLabel } from '../CategoryTile.tsx';
 import { Icon } from '../icons.tsx';
 import { Amount, cx, EmptyState } from '../ui.tsx';
 import { setAssigned } from './actions.ts';
-import { centsToEdit, evalAssignInput, groupSummary, hiddenRows, progressParts, rowMeta, type BudgetView, type MetaKind, VIEW_LABELS, visibleGroups } from './logic.ts';
-import { AmountInput, AvailAmount, BudgetBar, MetaLine, rowAriaLabel } from './parts.tsx';
+import { centsToEdit, evalAssignInput, groupSummary, duePill, hiddenRows, progressParts, rowMeta, type BudgetView, type MetaKind, VIEW_LABELS, visibleGroups } from './logic.ts';
+import { AmountInput, AvailAmount, BudgetBar, DueTag, MetaLine, rowAriaLabel } from './parts.tsx';
 
 /** Meta lines the number columns already say (spent of assigned, assigned this month, carry, refunds). */
 const DESK_HIDDEN_META: MetaKind[] = ['spent', 'assigned', 'carry', 'received'];
@@ -45,6 +45,7 @@ export function BudgetTable(props: {
     const selected = props.selectedId === r.id;
     const editing = props.editingId === r.id && props.editable;
     const meta = rowMeta(r, { month: m.month, editable: props.editable });
+    const due = duePill(r, m.month);
     const showMeta = meta && !DESK_HIDDEN_META.includes(meta.kind);
     // Only when there is a bar to draw (BudgetBar renders null for paid and empty rows): an empty .trw-sub would
     // push the name up in a row without bar and meta.
@@ -53,8 +54,9 @@ export function BudgetTable(props: {
       <div key={r.id} id={`bt-${r.id}`} role="row" class={cx('trw', muted && 'is-muted-row')} aria-selected={selected ? 'true' : 'false'} onClick={() => props.onSelect(r.id)}>
         <CategoryTile name={r.name} color={r.color} />
         <span class="trw-main" role="rowheader">
-          <button type="button" class="trw-name" aria-label={rowAriaLabel(r, meta)} onClick={(e) => { e.stopPropagation(); props.onSelect(r.id); }}>
+          <button type="button" class="trw-name" aria-label={rowAriaLabel(r, meta, due)} onClick={(e) => { e.stopPropagation(); props.onSelect(r.id); }}>
             {categoryLabel(r.name)}
+            <DueTag due={due} />
             {r.note && <Icon name="note" size={14} class="brow-note" />}
           </button>
           {(bar || showMeta) && (
