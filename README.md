@@ -7,6 +7,8 @@ Een persoonlijke financiën-app die thuis op je eigen Mac mini draait. Al je Rab
 - **Overzicht**: je vermogen en het verloop daarvan, inkomsten en uitgaven deze maand, uitgaven per categorie, de laatste transacties en waarschuwingen (bijvoorbeeld: bankkoppeling verloopt bijna, creditcard-export is oud).
 - **Transacties**: zoeken, filteren en categoriseren. De app leert van je correcties en kan vergelijkbare transacties meteen mee aanpassen. Eigen regels zijn ook mogelijk.
 - **Rapporten**: per maand, per categorie, vermogen in de tijd, grootste ontvangers en vaste lasten en abonnementen (inclusief prijsstijgingen).
+- **Budget** (envelopbudget, zoals YNAB): geef elke euro een bestemming in je eigen categorieën. Met doelen per categorie, automatisch toewijzen, geld tussen enveloppen verschuiven (met ongedaan maken), suggesties voor doelen en de leeftijd van je geld. Werking en rekenregels: [docs/BUDGET.md](docs/BUDGET.md).
+- **Gesplitste transacties**: verdeel één afschrijving over meerdere categorieën, en laat de app die verdeling onthouden voor de volgende keer. Zie [docs/SPLITS.md](docs/SPLITS.md).
 - **Rekeningen**: betaalrekening, spaarrekening, creditcard, beleggingsrekening, contant geld en leningen. Saldi worden berekend of handmatig ingevuld.
 - **Automatische bankkoppeling** voor je Rabobank-betaalrekening via Enable Banking (PSD2): drie keer per dag, plus een knop "Nu verversen".
 - **Importeren** van Rabobank-exports (betaal- en spaarrekening, creditcard, beleggen) en CAMT.053. Hetzelfde bestand twee keer importeren is geen probleem: dubbele transacties worden herkend.
@@ -112,9 +114,6 @@ npm test             # tests (node:test)
 npm run check        # typecheck + tests + build
 ```
 
+Bij elke push naar `main` en bij elke pull request draait GitHub Actions dezelfde controle (typecheck, tests en build op Node 26). Zie [.github/workflows/check.yml](.github/workflows/check.yml).
+
 De opbouw van de code staat in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-## Plannen
-
-- **Envelopbudgetten** (zoals YNAB): elke euro een bestemming geven, op basis van dezelfde categorieën.
-- Een maand laten beginnen op je salarisdag.
