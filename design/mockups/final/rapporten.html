@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="nl" class="phone">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Rapporten · Grafiet &amp; Papier</title>
+<!-- Final mockup (static). Structure: Grafiet; skin: Papier; spec: design/DESIGN.md §8 Rapporten.
+     Period: laatste 12 maanden = dec 2025 t/m nov 2026 (november loopt nog, "vandaag" = 18 nov). -->
+<link rel="stylesheet" href="kit.css">
+<style>
+/* ---- Rapporten (page-specific; .period-chip, .card-num, chart bars/net and legend swatches come from kit.css) ---- */
+
+/* summary card: In / Uit / Netto */
+.sum{margin-top:16px;padding:14px 16px 0}
+.sum-cols{display:grid;grid-template-columns:max-content .5px max-content .5px max-content;justify-content:space-between;align-items:stretch}
+.sum-cols>div{display:flex;flex-direction:column;min-width:0}
+.sum-sep{background:var(--hair);margin:2px 0}
+.sum-label{font:var(--t-footnote);color:var(--ink-2)}
+.sum-num{font:600 1rem/1.3529rem var(--font-display);letter-spacing:-.005em;margin-top:2px}
+.sum-sub{font:var(--t-footnote);color:var(--ink-3);margin-top:1px}
+.sum-verdict{font:var(--t-subhead);color:var(--ink-2);margin-top:12px;padding:11px 0 13px;border-top:.5px solid var(--hair)}
+.sum-verdict b{font-weight:600;color:var(--ink)}
+
+/* report cards: whole card is the link */
+.reports{margin-top:24px}
+.reports>*+*{margin-top:16px}
+.report{display:block;padding:14px 16px 16px}
+a.report:active{background:color-mix(in srgb, var(--ink) 3%, var(--surface))}
+.report-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px}
+.report-title{font:var(--t-headline)}
+.report-head .row-chev{margin-right:-6px}
+.report-verdict{font:var(--t-subhead);color:var(--ink-2);margin-top:2px}
+.report-verdict b{font-weight:600;color:var(--ink)}
+
+/* mini ranked bars (top 4) */
+.mini-rank{margin-top:14px}
+.mr-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"tile name amt" "tile meter meter";column-gap:12px;row-gap:4px;align-items:center}
+.mr-row+.mr-row{margin-top:12px}
+.mr-row>.tile{grid-area:tile}
+.mr-name{grid-area:name;font:var(--t-subhead);min-width:0;overflow-wrap:anywhere}   /* category names wrap, never ellipsis */
+.mr-amt{grid-area:amt;align-self:start;font:500 .8824rem/1.1765rem var(--font);text-align:right}
+.mr-meter{grid-area:meter;display:flex;align-items:center;gap:10px}
+.mr-bar{flex:1;height:4px;border-radius:2px;background:var(--sunken);overflow:hidden}
+.mr-bar>i{display:block;height:100%;width:var(--w);border-radius:2px;background:var(--cat-fill-l, var(--bar-avail))}
+@media (prefers-color-scheme: dark){ .mr-bar>i{background:var(--cat-fill-d, var(--bar-avail))} }
+.mr-pct{flex:none;width:30px;text-align:right;font:500 .7059rem/.9412rem var(--font);color:var(--ink-3)}
+
+/* in/uit chart */
+.io-chart{margin-top:16px}
+.io-legend{margin-top:10px}
+.io-legend .sw-net{border-top-color:var(--accent)}
+
+/* vermogen: number + sparkline side by side */
+.nw-row{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-top:8px}
+.nw-delta{font:var(--t-footnote);color:var(--ink-2);margin-top:2px}
+.nw-delta .delta{font-weight:600}
+.nw-delta .delta svg.i{width:14px;height:14px}
+.spark{width:112px;flex:none;margin-bottom:2px}
+
+/* compact list previews (Vaste lasten, Top ontvangers) */
+.mini-list{margin-top:12px}
+.ml-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;column-gap:12px;align-items:center;min-height:44px;position:relative}
+.ml-row+.ml-row::before{content:"";position:absolute;top:0;left:40px;right:0;height:.5px;background:var(--hair)}
+.ml-main{display:flex;flex-direction:column;min-width:0;padding:5px 0}
+.ml-title{font:var(--t-subhead);color:var(--ink);overflow-wrap:anywhere}
+.ml-meta{font:400 .7059rem/.9412rem var(--font);color:var(--ink-2);margin-top:1px}
+.ml-amt{font:500 .8824rem/1.1765rem var(--font);text-align:right}
+.ml-foot{font:var(--t-footnote);color:var(--ink-3);margin-top:6px;padding-top:9px;border-top:.5px solid var(--hair);display:flex;justify-content:space-between;gap:12px}
+.ml-foot .amt{color:var(--ink-2)}
+.list-foot.page-foot{margin-top:14px}
+</style>
+</head>
+<body>
+
+<div class="statusbar" aria-hidden="true">
+  <span class="sb-time">9:41</span>
+  <span class="sb-glyphs">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7.5" width="3" height="4.5" rx="1"/><rect x="5" y="5.2" width="3" height="6.8" rx="1"/><rect x="10" y="2.8" width="3" height="9.2" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+    <svg width="17" height="12" viewBox="0 0 17 12"><path d="M1.4 4.3a10.2 10.2 0 0 1 14.2 0M3.9 6.9a6.6 6.6 0 0 1 9.2 0" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round"/><circle cx="8.5" cy="10.2" r="1.6" fill="currentColor"/></svg>
+    <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.8" stroke="currentColor" stroke-opacity=".4" fill="none"/><rect x="2" y="2" width="17.5" height="9" rx="2.3" fill="currentColor"/><path d="M25 4.4v4.2c.8-.3 1.4-1.1 1.4-2.1s-.6-1.8-1.4-2.1z" fill="currentColor" fill-opacity=".45"/></svg>
+  </span>
+</div>
+<div class="island" aria-hidden="true"></div>
+<div class="scroll-edge" aria-hidden="true"></div>
+<div class="topbar-title" aria-hidden="true"><b>Rapporten</b><small>Laatste 12 maanden</small></div>
+<div class="glass toolbar" role="toolbar" aria-label="Acties">
+  <button class="tb-btn" aria-label="Bedragen verbergen"><svg class="i"><use href="#i-eye"/></svg></button>
+  <span class="tb-sep"></span>
+  <button class="tb-btn" aria-label="Menu"><svg class="i"><use href="#i-ellipsis"/></svg></button>
+</div>
+
+<main class="page">
+  <header class="title-block">
+    <div class="title-row">
+      <h1 class="large-title">Rapporten</h1>
+      <button class="period-chip hit" aria-label="Periode: laatste 12 maanden">Laatste 12 maanden<svg class="i"><use href="#i-chev-d"/></svg></button>
+    </div>
+    <p class="subtitle">1 dec 2025 – 18 nov 2026</p>
+  </header>
+
+  <!-- Summary: In / Uit / Netto -->
+  <section class="card sum" aria-label="Samenvatting laatste 12 maanden">
+    <div class="sum-cols">
+      <div><span class="sum-label">In</span><span class="sum-num amt pos">+€&nbsp;44.116,75</span></div>
+      <i class="sum-sep" aria-hidden="true"></i>
+      <div><span class="sum-label">Uit</span><span class="sum-num amt">€&nbsp;37.038,44</span></div>
+      <i class="sum-sep" aria-hidden="true"></i>
+      <div><span class="sum-label">Netto</span><span class="sum-num amt pos">+€&nbsp;7.078,31</span></div>
+    </div>
+    <p class="sum-verdict">Je hield <b>16%</b> van je inkomsten over, gemiddeld <b class="amt">€&nbsp;589,86</b> per maand.</p>
+  </section>
+
+  <div class="reports">
+    <!-- 1. Uitgaven per categorie: ranked bars, top 4 -->
+    <a class="card report" href="rapport-uitgaven.html">
+      <div class="report-head"><h2 class="report-title">Uitgaven per categorie</h2><span class="row-chev"><svg class="i"><use href="#i-chev-r"/></svg></span></div>
+      <p class="report-verdict">Huur is ruim een derde van alles wat je uitgaf.</p>
+      <div class="mini-rank">
+        <div class="mr-row" style="--cat-tile-l:#E8F1FE;--cat-tile-d:#252E3D;--cat-fill-l:#6681AD;--cat-fill-d:#8FACDB">
+          <span class="tile tile-sm">🏠</span><span class="mr-name">Huur</span><span class="mr-amt amt">€&nbsp;13.800,00</span>
+          <span class="mr-meter"><span class="mr-bar"><i style="--w:37.3%"></i></span><span class="mr-pct amt">37%</span></span>
+        </div>
+        <div class="mr-row" style="--cat-tile-l:#E3F6E6;--cat-tile-d:#233226;--cat-fill-l:#5F8D68;--cat-fill-d:#89B992">
+          <span class="tile tile-sm">🛒</span><span class="mr-name">Boodschappen</span><span class="mr-amt amt">€&nbsp;5.912,45</span>
+          <span class="mr-meter"><span class="mr-bar"><i style="--w:16%"></i></span><span class="mr-pct amt">16%</span></span>
+        </div>
+        <div class="mr-row" style="--cat-tile-l:#E2F3FF;--cat-tile-d:#1F303B;--cat-fill-l:#5387A8;--cat-fill-d:#7DB2D5">
+          <span class="tile tile-sm">✈️</span><span class="mr-name">Vakantie</span><span class="mr-amt amt">€&nbsp;4.265,00</span>
+          <span class="mr-meter"><span class="mr-bar"><i style="--w:11.5%"></i></span><span class="mr-pct amt">12%</span></span>
+        </div>
+        <div class="mr-row" style="--cat-tile-l:#DBF7F2;--cat-tile-d:#1C332F;--cat-fill-l:#478F84;--cat-fill-d:#72BBAF">
+          <span class="tile tile-sm">🛡️</span><span class="mr-name">Zorgverzekering</span><span class="mr-amt amt">€&nbsp;1.825,20</span>
+          <span class="mr-meter"><span class="mr-bar"><i style="--w:4.9%"></i></span><span class="mr-pct amt">5%</span></span>
+        </div>
+      </div>
+    </a>
+
+    <!-- 2. Inkomsten en uitgaven: 12 quiet bar pairs + net line; november (partial) dashed -->
+    <a class="card report" href="#">
+      <div class="report-head"><h2 class="report-title">Inkomsten en uitgaven</h2><span class="row-chev"><svg class="i"><use href="#i-chev-r"/></svg></span></div>
+      <p class="report-verdict">In 11 van de 12 maanden hield je geld over. Alleen juli was negatief.</p>
+      <svg class="chart io-chart" viewBox="0 0 326 144" role="img" aria-label="Inkomsten en uitgaven per maand, december 2025 tot november 2026. Netto per maand als lijn; juli min € 1.962,80, november loopt nog.">
+<line class="grid" x1="0" y1="6" x2="276" y2="6"/>
+<text class="amt y-tick" x="326" y="10" text-anchor="end">€ 6.000</text>
+<line class="grid" x1="0" y1="49.5" x2="276" y2="49.5"/>
+<text class="amt y-tick" x="326" y="53.5" text-anchor="end">€ 3.000</text>
+<line class="grid" x1="0" y1="93" x2="276" y2="93"/>
+<text class="amt y-tick" x="326" y="97" text-anchor="end">€ 0</text>
+<path class="b-in" d="M3.5 93V43.7Q3.5 41.7 5.5 41.7H8.5Q10.5 41.7 10.5 43.7V93Z"/>
+<path class="b-out" d="M12.5 93V44.7Q12.5 42.7 14.5 42.7H17.5Q19.5 42.7 19.5 44.7V93Z"/>
+<path class="b-in" d="M26.5 93V45Q26.5 43 28.5 43H31.5Q33.5 43 33.5 45V93Z"/>
+<path class="b-out" d="M35.5 93V51.7Q35.5 49.7 37.5 49.7H40.5Q42.5 49.7 42.5 51.7V93Z"/>
+<path class="b-in" d="M49.5 93V44.4Q49.5 42.4 51.5 42.4H54.5Q56.5 42.4 56.5 44.4V93Z"/>
+<path class="b-out" d="M58.5 93V55.7Q58.5 53.7 60.5 53.7H63.5Q65.5 53.7 65.5 55.7V93Z"/>
+<path class="b-in" d="M72.5 93V45Q72.5 43 74.5 43H77.5Q79.5 43 79.5 45V93Z"/>
+<path class="b-out" d="M81.5 93V47.7Q81.5 45.7 83.5 45.7H86.5Q88.5 45.7 88.5 47.7V93Z"/>
+<path class="b-in" d="M95.5 93V44.6Q95.5 42.6 97.5 42.6H100.5Q102.5 42.6 102.5 44.6V93Z"/>
+<path class="b-out" d="M104.5 93V57.3Q104.5 55.3 106.5 55.3H109.5Q111.5 55.3 111.5 57.3V93Z"/>
+<path class="b-in" d="M118.5 93V9Q118.5 7 120.5 7H123.5Q125.5 7 125.5 9V93Z"/>
+<path class="b-out" d="M127.5 93V50Q127.5 48 129.5 48H132.5Q134.5 48 134.5 50V93Z"/>
+<path class="b-in" d="M141.5 93V44.4Q141.5 42.4 143.5 42.4H146.5Q148.5 42.4 148.5 44.4V93Z"/>
+<path class="b-out" d="M150.5 93V53.3Q150.5 51.3 152.5 51.3H155.5Q157.5 51.3 157.5 53.3V93Z"/>
+<path class="b-in" d="M164.5 93V45Q164.5 43 166.5 43H169.5Q171.5 43 171.5 45V93Z"/>
+<path class="b-out" d="M173.5 93V16.5Q173.5 14.5 175.5 14.5H178.5Q180.5 14.5 180.5 16.5V93Z"/>
+<path class="b-in" d="M187.5 93V45Q187.5 43 189.5 43H192.5Q194.5 43 194.5 45V93Z"/>
+<path class="b-out" d="M196.5 93V48.1Q196.5 46.1 198.5 46.1H201.5Q203.5 46.1 203.5 48.1V93Z"/>
+<path class="b-in" d="M210.5 93V44.4Q210.5 42.4 212.5 42.4H215.5Q217.5 42.4 217.5 44.4V93Z"/>
+<path class="b-out" d="M219.5 93V56Q219.5 54 221.5 54H224.5Q226.5 54 226.5 56V93Z"/>
+<path class="b-in" d="M233.5 93V45Q233.5 43 235.5 43H238.5Q240.5 43 240.5 45V93Z"/>
+<path class="b-out" d="M242.5 93V50.8Q242.5 48.8 244.5 48.8H247.5Q249.5 48.8 249.5 50.8V93Z"/>
+<path class="b-in" d="M256.5 93V45Q256.5 43 258.5 43H261.5Q263.5 43 263.5 45V93Z"/>
+<path class="b-out b-part" d="M265.5 93V71.2Q265.5 69.2 267.5 69.2H270.5Q272.5 69.2 272.5 71.2V93Z"/>
+<path class="net-halo" d="M11.5 92 L34.5 86.3 L57.5 81.7 L80.5 90.3 L103.5 80.3 L126.5 52 L149.5 84.1 L172.5 121.5 L195.5 89.9 L218.5 81.4 L241.5 87.2 L264.5 66.8"/>
+<path class="net" d="M11.5 92 L34.5 86.3 L57.5 81.7 L80.5 90.3 L103.5 80.3 L126.5 52 L149.5 84.1 L172.5 121.5 L195.5 89.9 L218.5 81.4 L241.5 87.2"/>
+<path class="net net-part" d="M241.5 87.2 L264.5 66.8"/>
+<circle class="net-dot" cx="264.5" cy="66.8" r="3"/>
+<text class="x-tick" x="11.5" y="140" text-anchor="middle">dec</text>
+<text class="x-tick" x="80.5" y="140" text-anchor="middle">mrt</text>
+<text class="x-tick" x="149.5" y="140" text-anchor="middle">jun</text>
+<text class="x-tick" x="218.5" y="140" text-anchor="middle">sep</text>
+<text class="x-tick" x="264.5" y="140" text-anchor="middle">nov</text>
+      </svg>
+      <div class="chart-legend io-legend">
+        <span><i class="blk blk-in"></i>In</span>
+        <span><i class="blk blk-out"></i>Uit</span>
+        <span><i class="sw sw-net"></i>Netto</span>
+        <span><i class="blk blk-part"></i>november loopt nog</span>
+      </div>
+    </a>
+
+    <!-- 3. Vermogen: month-end closes -->
+    <a class="card report" href="#">
+      <div class="report-head"><h2 class="report-title">Vermogen</h2><span class="row-chev"><svg class="i"><use href="#i-chev-r"/></svg></span></div>
+      <div class="nw-row">
+        <div>
+          <div class="card-num amt">€&nbsp;22.028,31</div>
+          <p class="nw-delta"><span class="delta pos"><svg class="i"><use href="#i-arrow-ur"/></svg><span class="amt">+€&nbsp;7.135,34</span></span> sinds januari</p>
+        </div>
+        <svg class="chart spark" viewBox="0 0 132 56" role="img" aria-label="Vermogen per maandeinde, november 2025 tot vandaag, stijgend van € 14.310 naar € 22.028,31">
+          <defs><linearGradient id="nw-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-opacity:.14"/><stop offset="1" style="stop-opacity:0"/></linearGradient></defs>
+<path d="M5 49.3 L15.2 46.2 L25.3 43.6 L35.5 40.6 L45.7 38.9 L55.8 35 L66 28.7 L76.2 26.8 L86.3 29.5 L96.5 25.9 L106.7 21.8 L116.8 17 L127 7.6 L127 56 L5 56 Z" fill="url(#nw-area)"/>
+<path class="line" d="M5 49.3 L15.2 46.2 L25.3 43.6 L35.5 40.6 L45.7 38.9 L55.8 35 L66 28.7 L76.2 26.8 L86.3 29.5 L96.5 25.9 L106.7 21.8 L116.8 17 L127 7.6"/>
+<circle class="dot" cx="127" cy="7.6" r="3.5"/>
+        </svg>
+      </div>
+    </a>
+
+    <!-- 4. Vaste lasten: list preview -->
+    <a class="card report" href="#">
+      <div class="report-head"><h2 class="report-title">Vaste lasten</h2><span class="row-chev"><svg class="i"><use href="#i-chev-r"/></svg></span></div>
+      <p class="report-verdict"><b class="amt">€&nbsp;1.523,85</b> per maand, 44% van je salaris.</p>
+      <div class="mini-list">
+        <div class="ml-row">
+          <span class="tile tile-sm" style="--cat-tile-l:#E8F1FE;--cat-tile-d:#252E3D">🏠</span>
+          <span class="ml-main"><span class="ml-title">Huur</span><span class="ml-meta">Elke 1e van de maand</span></span>
+          <span class="ml-amt amt">€&nbsp;1.150,00</span>
+        </div>
+        <div class="ml-row">
+          <span class="tile tile-sm" style="--cat-tile-l:#DBF7F2;--cat-tile-d:#1C332F">🛡️</span>
+          <span class="ml-main"><span class="ml-title">Zorgverzekering</span><span class="ml-meta">Elke 1e van de maand</span></span>
+          <span class="ml-amt amt">€&nbsp;152,10</span>
+        </div>
+        <div class="ml-row">
+          <span class="tile tile-sm" style="--cat-tile-l:#F9EFDA;--cat-tile-d:#352D1C">⚡️</span>
+          <span class="ml-main"><span class="ml-title">Energie</span><span class="ml-meta">Elke 12e van de maand</span></span>
+          <span class="ml-amt amt">€&nbsp;145,00</span>
+        </div>
+      </div>
+      <p class="ml-foot"><span>En nog 3: Telefoon, Streaming, Water</span><span class="amt">€&nbsp;76,75</span></p>
+    </a>
+
+    <!-- 5. Top ontvangers: list preview -->
+    <a class="card report" href="#">
+      <div class="report-head"><h2 class="report-title">Top ontvangers</h2><span class="row-chev"><svg class="i"><use href="#i-chev-r"/></svg></span></div>
+      <p class="report-verdict">Albert Heijn: 96 keer, gemiddeld <b class="amt">€&nbsp;35,55</b>.</p>
+      <div class="mini-list">
+        <div class="ml-row">
+          <span class="tile tile-sm" style="--cat-tile-l:#E8F1FE;--cat-tile-d:#252E3D">🏠</span>
+          <span class="ml-main"><span class="ml-title">Voorbeeld Wonen BV</span><span class="ml-meta">Huur · 12 betalingen</span></span>
+          <span class="ml-amt amt">€&nbsp;13.800,00</span>
+        </div>
+        <div class="ml-row">
+          <span class="tile tile-sm" style="--cat-tile-l:#E3F6E6;--cat-tile-d:#233226">🛒</span>
+          <span class="ml-main"><span class="ml-title">Albert Heijn</span><span class="ml-meta">Boodschappen · 96 betalingen</span></span>
+          <span class="ml-amt amt">€&nbsp;3.412,85</span>
+        </div>
+        <div class="ml-row">
+          <span class="tile tile-sm" style="--cat-tile-l:#E3F6E6;--cat-tile-d:#233226">🛒</span>
+          <span class="ml-main"><span class="ml-title">Jumbo</span><span class="ml-meta">Boodschappen · 58 betalingen</span></span>
+          <span class="ml-amt amt">€&nbsp;2.106,40</span>
+        </div>
+      </div>
+    </a>
+  </div>
+  <p class="list-foot page-foot">Overboekingen tussen je eigen rekeningen tellen niet mee.</p>
+</main>
+
+<div class="bottom-fade" aria-hidden="true"></div>
+<nav class="glass tabbar" aria-label="Hoofdnavigatie" style="--tab:3">
+  <span class="tab-lens" aria-hidden="true"></span>
+  <a class="tab" href="overzicht.html"><svg class="i"><use href="#i-house"/></svg><span>Overzicht</span></a>
+  <a class="tab" href="budget.html"><svg class="i"><use href="#i-wallet"/></svg><span>Budget</span></a>
+  <a class="tab" href="transacties.html"><svg class="i"><use href="#i-swap"/></svg><span>Transacties</span></a>
+  <a class="tab" href="rapporten.html" aria-current="page"><svg class="i"><use href="#i-chart"/></svg><span>Rapporten</span></a>
+  <a class="tab" href="meer.html"><svg class="i"><use href="#i-more"/></svg><span>Meer</span></a>
+</nav>
+<div class="home-ind" aria-hidden="true"></div>
+
+
+
+
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <!-- Grafiet & Papier icon sprite: 24-grid line icons, stroke 1.75 (set by svg.i), round caps.
+       Paste this block inline at the end of <body>; use <svg class="i"><use href="#i-name"/></svg>. -->
+  <defs>
+    <!-- tabs -->
+    <symbol id="i-house" viewBox="0 0 24 24"><path d="M3.5 10.2 12 3.5l8.5 6.7"/><path d="M5.5 8.8V19a1.5 1.5 0 0 0 1.5 1.5h3v-5.5h4v5.5h3a1.5 1.5 0 0 0 1.5-1.5V8.8"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M18.5 7.5V5.8a1.8 1.8 0 0 0-2.2-1.7L5 6.6A2 2 0 0 0 3.5 8.5"/><rect x="3.5" y="7.5" width="17" height="12.5" rx="2.5"/><path d="M20.5 11.5h-3.2a2 2 0 0 0 0 4h3.2"/></symbol>
+    <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7.5 3.5 4 7l3.5 3.5"/><path d="M4 7h15"/><path d="m16.5 13.5 3.5 3.5-3.5 3.5"/><path d="M20 17H5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 4v14.5A1.5 1.5 0 0 0 5.5 20H20"/><path d="M8.5 16v-4"/><path d="M12.5 16V8"/><path d="M16.5 16v-6"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="8.2" cy="12" r=".7" fill="currentColor"/><circle cx="12" cy="12" r=".7" fill="currentColor"/><circle cx="15.8" cy="12" r=".7" fill="currentColor"/></symbol>
+    <!-- toolbar -->
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12.3a.9.9 0 0 1 0-.6C4 7.9 7.7 5.5 12 5.5s8 2.4 9.5 6.2a.9.9 0 0 1 0 .6C20 16.1 16.3 18.5 12 18.5s-8-2.4-9.5-6.2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.9 5.8A10 10 0 0 1 12 5.5c4.3 0 8 2.4 9.5 6.2a.9.9 0 0 1 0 .6 10.6 10.6 0 0 1-2.2 3.3"/><path d="M14.1 14.2a3 3 0 0 1-4.3-4.3"/><path d="M17 17a10.4 10.4 0 0 1-5 1.5c-4.3 0-8-2.4-9.5-6.2a.9.9 0 0 1 0-.6A10.6 10.6 0 0 1 6.9 7"/><path d="m3.5 3.5 17 17"/></symbol>
+    <symbol id="i-ellipsis" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><circle cx="18.5" cy="12" r="1.1" fill="currentColor"/></symbol>
+    <!-- chevrons, arrows -->
+    <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+    <symbol id="i-chev-l" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+    <symbol id="i-chev-d" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+    <symbol id="i-chev-u" viewBox="0 0 24 24"><path d="m6 14.5 6-6 6 6"/></symbol>
+    <symbol id="i-arrow-dr" viewBox="0 0 24 24"><path d="m7 7 10 10"/><path d="M17 8.5V17H8.5"/></symbol>
+    <symbol id="i-arrow-ur" viewBox="0 0 24 24"><path d="M7 17 17 7"/><path d="M8.5 7H17v8.5"/></symbol>
+    <symbol id="i-swap-h" viewBox="0 0 24 24"><path d="M16.5 4.5 20 8l-3.5 3.5"/><path d="M20 8H6"/><path d="M7.5 12.5 4 16l3.5 3.5"/><path d="M4 16h14"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3.5 17 9 11.5l3.5 3.5 8-8"/><path d="M15 7h5.5v5.5"/></symbol>
+    <!-- status (always paired with colour) -->
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 4.3 3 17a2 2 0 0 0 1.7 3h14.6A2 2 0 0 0 21 17L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 16v-4.5"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-minus-c" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12h8"/></symbol>
+    <symbol id="i-need" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12V5.2A6.8 6.8 0 0 1 18.8 12z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5 9.5 17 19 7.5"/></symbol>
+    <symbol id="i-check-c" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8.2 12.3 2.6 2.6 5-5.2"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 3 4.5 13.5H12L11 21l8.5-10.5H12z"/></symbol>
+    <!-- objects -->
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M7 14.5h3"/></symbol>
+    <symbol id="i-piggy" viewBox="0 0 24 24"><path d="M18.5 6.5c-1.3 0-2.4.8-2.8 1.7A9 9 0 0 0 12.5 7.6C8 7.6 5 10.2 5 13.4c0 1.7.9 3.2 2.3 4.2V20h3v-1.5h3.4V20h3v-2.6c.9-.6 1.6-1.4 2-2.4H20v-3.5h-1.4a5 5 0 0 0-1-1.9z"/><path d="M5 12.2c-1.2-.1-2-1-2-2.2"/><path d="M15.5 11.2h.01"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3.5 9.5 12 4.5l8.5 5"/><path d="M5.5 10v7.5"/><path d="M10 10v7.5"/><path d="M14 10v7.5"/><path d="M18.5 10v7.5"/><path d="M3.5 20h17"/></symbol>
+    <symbol id="i-tray-in" viewBox="0 0 24 24"><path d="M12 3.5v10"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M4 15v3a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 18v-3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 14.5v-11"/><path d="M7.5 8 12 3.5 16.5 8"/><path d="M4 15v3a2.5 2.5 0 0 0 2.5 2.5h11A2.5 2.5 0 0 0 20 18v-3"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 11.8V5a1.5 1.5 0 0 1 1.5-1.5h6.8a1.5 1.5 0 0 1 1.1.4l7.4 7.4a1.5 1.5 0 0 1 0 2.1l-6.9 6.9a1.5 1.5 0 0 1-2.1 0l-7.4-7.4a1.5 1.5 0 0 1-.4-1.1z"/><circle cx="8.3" cy="8.3" r="1.2"/></symbol>
+    <symbol id="i-split" viewBox="0 0 24 24"><path d="M12 20.5V13L5.5 6.5"/><path d="m12 13 6.5-6.5"/><path d="M5 10.5V6h4.5"/><path d="M19 10.5V6h-4.5"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M14.5 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14.5 3.5V8H19"/><path d="M8.5 12.5h7"/><path d="M8.5 16h5"/></symbol>
+    <symbol id="i-rules" viewBox="0 0 24 24"><path d="M11 6.5h9"/><path d="M11 12h9"/><path d="M11 17.5h9"/><path d="m3.8 6.6 1.4 1.4 2.6-2.8"/><path d="m3.8 12.1 1.4 1.4 2.6-2.8"/><path d="m3.8 17.6 1.4 1.4 2.6-2.8"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9"/><path d="M17 7h3"/><circle cx="15" cy="7" r="2"/><path d="M4 17h3"/><path d="M11 17h9"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-contrast" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7.5" ry="2.5"/><path d="M4.5 6v12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5V6"/><path d="M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 6.5h15"/><path d="M9.5 6.5v-2h5v2"/><path d="m6.5 6.5 1 13a1.5 1.5 0 0 0 1.5 1.5h6a1.5 1.5 0 0 0 1.5-1.5l1-13"/><path d="M10.2 10.5v6"/><path d="M13.8 10.5v6"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 7h11"/><path d="M9 12h11"/><path d="M9 17h11"/><circle cx="4.8" cy="7" r=".9" fill="currentColor"/><circle cx="4.8" cy="12" r=".9" fill="currentColor"/><circle cx="4.8" cy="17" r=".9" fill="currentColor"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/><path d="M12 8v4.2l2.8 1.8"/></symbol>
+    <symbol id="i-avg" viewBox="0 0 24 24"><path d="M4 4v14.5A1.5 1.5 0 0 0 5.5 20H20"/><path d="M8.5 16.5v-3"/><path d="M12.5 16.5v-9"/><path d="M16.5 16.5v-6"/><path d="M7 10.5h13" stroke-dasharray=".01 3"/></symbol>
+    <!-- actions -->
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11"/><path d="m17.5 6.5-11 11"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 13.5 4 9l4.5-4.5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15.5 13.5 20 9l-4.5-4.5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+  </defs>
+</svg>
+<script>
+  /* top bar: inline title + scroll edge after 24px (see kit.css §5) */
+  (()=>{const h=document.documentElement,f=()=>h.classList.toggle('is-scrolled',scrollY>24);addEventListener('scroll',f,{passive:true});f();})();
+</script>
+</body>
+</html>

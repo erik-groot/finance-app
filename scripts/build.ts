@@ -11,13 +11,15 @@ import { iconsMissing, makeIcons } from './make-icons.ts';
 const ROOT = resolve(import.meta.dirname, '..');
 const WEB = join(ROOT, 'web');
 const PUBLIC = join(WEB, 'public');
-const DIST = join(ROOT, 'dist');
+// DIST_DIR (dev only) builds elsewhere, so parallel checks do not overwrite each other's dist/.
+const DIST = process.env.DIST_DIR ? resolve(process.env.DIST_DIR) : join(ROOT, 'dist');
 const ASSETS = join(DIST, 'assets');
 const watchMode = process.argv.includes('--watch');
 
 const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string };
 
-export const THEME = { light: '#f5f6f5', dark: '#0c100f', accent: '#0f766e' };
+// Must match --bg (light/dark) and --accent in web/src/styles/tokens.css.
+export const THEME = { light: '#F3F1EC', dark: '#161514', accent: '#3E5C86' };
 
 function manifest(): Record<string, unknown> {
   return {

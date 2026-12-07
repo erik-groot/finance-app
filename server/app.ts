@@ -12,7 +12,8 @@ export interface AppContext {
   config: Config;
 }
 
-export const DIST_DIR = resolve(import.meta.dirname, '..', 'dist');
+/** Built PWA. DIST_DIR overrides it for dev checks against an alternative build (see scripts/build.ts). */
+export const DIST_DIR = process.env.DIST_DIR ? resolve(process.env.DIST_DIR) : resolve(import.meta.dirname, '..', 'dist');
 
 export function createApp(ctx: AppContext): { server: Server; router: Router } {
   const router = new Router();

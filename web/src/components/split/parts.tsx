@@ -1,38 +1,48 @@
-// Small split building blocks for lists and the transaction sheet (docs/SPLITS.md).
+// Small split building blocks for the transaction sheet (docs/SPLITS.md, DESIGN §6: no coloured dots; parts show
+// their category tile, the editor has one muted allocation bar).
 import type { JSX } from 'preact';
 import type { Transaction } from '../../../../shared/types.ts';
-import { splitDots } from '../../lib/tx.ts';
-import { Amount, Dot } from '../ui.tsx';
+import { categoryVars } from '../../lib/colors.ts';
+import { sharePct } from '../../lib/tx.ts';
+import { CategoryTile, categoryLabel } from '../CategoryTile.tsx';
+import { Amount } from '../ui.tsx';
 
-/** Up to 4 overlapping category dots for a split row. */
-export function SplitDots(props: { tx: Pick<Transaction, 'isSplit' | 'splits'>; max?: number }): JSX.Element {
-  const dots = splitDots(props.tx, props.max ?? 4);
+/** The parts of a split transaction (tile, category, memo, amount) as one grouped card; tapping opens the editor. */
+export function SplitPartsCard(props: { tx: Transaction; onOpen?: () => void }): JSX.Element {
+  const { tx } = props;
   return (
-    <span class="split-dots" aria-hidden="true">
-      {dots.map((c, i) => <span class="split-dot" key={i} style={{ background: c ?? 'var(--track-strong)' }} />)}
-    </span>
+    <div class="card split-parts">
+      {tx.splits.map((l) => {
+        const inner = (
+          <>
+            {l.categoryId === null ? <CategoryTile uncategorised /> : <CategoryTile name={l.categoryName} color={l.categoryColor} />}
+            <span class="row-main">
+              <span class="row-title">{l.categoryId === null ? 'Zonder categorie' : categoryLabel(l.categoryName)}</span>
+              <span class="row-meta one-line"><span class="amt">{sharePct(l.amountCents, tx.amountCents)}%</span>{l.memo && <> · {l.memo}</>}</span>
+            </span>
+            <Amount cents={l.amountCents} variant="flow" class="row-amt" />
+          </>
+        );
+        return props.onOpen
+          ? <button type="button" class="row" key={l.id} onClick={props.onOpen}>{inner}</button>
+          : <div class="row" key={l.id}>{inner}</div>;
+      })}
+    </div>
   );
 }
 
-/** The lines of a split transaction (category, memo, amount) for the detail sheet. */
-export function SplitLinesView(props: { tx: Transaction }): JSX.Element {
-  const { tx } = props;
-  const fromRule = tx.splits.some((l) => l.source === 'rule');
+/**
+ * One muted allocation bar for a split (kit `.alloc`): a segment per part in row order, its width the part's
+ * share, its colour the category's calm fill; `restCents` > 0 adds a hatched amber "still to divide" segment.
+ */
+export function AllocBar(props: { parts: Array<{ key: number | string; cents: number; color: string | null; label: string }>; restCents?: number; label: string }): JSX.Element {
+  const rest = Math.max(0, props.restCents ?? 0);
   return (
-    <div class="split-view">
-      <ul class="split-view-list">
-        {tx.splits.map((l) => (
-          <li class="split-view-line" key={l.id}>
-            <Dot color={l.categoryColor ?? 'var(--track-strong)'} />
-            <span class="split-view-text">
-              <span class={l.categoryId === null ? 'tx-uncat' : undefined}>{l.categoryName ?? 'Niet gecategoriseerd'}</span>
-              {l.memo && <small class="muted block truncate">{l.memo}</small>}
-            </span>
-            <Amount cents={l.amountCents} variant="flow" class="split-view-amt" />
-          </li>
-        ))}
-      </ul>
-      {fromRule && <p class="muted small split-view-note">Verdeeld door een regel. Pas je de verdeling aan, dan blijft jouw keuze staan.</p>}
+    <div class="alloc" role="img" aria-label={props.label}>
+      {props.parts.filter((p) => p.cents !== 0).map((p) => (
+        <i key={p.key} style={{ flex: `${Math.abs(p.cents)} 1 0`, ...categoryVars(p.color) }} />
+      ))}
+      {rest > 0 && <i class="alloc-rest" style={{ flex: `${rest} 1 0` }} />}
     </div>
   );
 }

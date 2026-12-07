@@ -1,0 +1,53 @@
+<!-- Cover-overspending sheet (DESIGN §6 Status banner › Dekken): medium detent at the stop below Budget's subtitle.
+     Action sheet: no header action; the verb button at the bottom names the result. -->
+<div class="sheet-scrim"></div>
+<section class="sheet" data-scroll role="dialog" aria-modal="true" aria-labelledby="sh-t" style="--sheet-top:167px">
+  <div class="sheet-grabber"></div>
+  <header class="sheet-head">
+    <button class="btn-round hit" aria-label="Sluiten"><svg class="i"><use href="#i-x"/></svg></button>
+    <h2 class="sheet-title" id="sh-t">Overbesteding dekken</h2>
+    <span class="head-spacer" aria-hidden="true"></span>
+  </header>
+  <div class="sheet-body">
+    <div class="card card-1 row cover-target" style="--cat-tile-l:#FFECE3;--cat-tile-d:#3B2921">
+      <span class="tile">🍽️</span>
+      <span class="row-main">
+        <span class="row-line"><span class="row-title">Uit eten</span><span class="pill pill-neg"><svg class="i"><use href="#i-minus-c"/></svg><span class="amt">€&nbsp;-26,20</span></span></span>
+        <span class="row-meta"><span class="amt">€&nbsp;146,20</span> van <span class="amt">€&nbsp;120,00</span> uitgegeven</span>
+      </span>
+    </div>
+
+    <div class="sh-sec"><h3>Haal het geld uit</h3><span>Beschikbaar → daarna</span></div>
+    <section class="card" role="radiogroup" aria-label="Haal het geld uit">
+      <label class="row choice is-on" style="--cat-tile-l:#E3F6E6;--cat-tile-d:#233226">
+        <span class="tile">🛒</span>
+        <span class="row-main"><span class="row-title">Boodschappen</span><span class="row-meta">Meeste ruimte over</span></span>
+        <span class="row-trail"><span class="row-amt amt">€&nbsp;137,65</span><span class="row-note amt">→ €&nbsp;111,45</span></span>
+        <span class="radio" role="radio" aria-checked="true"><svg class="i"><use href="#i-check"/></svg></span>
+      </label>
+      <label class="row choice" style="--cat-tile-l:#FEEAF1;--cat-tile-d:#3A282F">
+        <span class="tile">👕</span>
+        <span class="row-main"><span class="row-title">Kleding</span><span class="row-meta"><svg class="i"><use href="#i-clock"/></svg><span class="amt">€&nbsp;59,95</span> onderweg</span></span>
+        <span class="row-trail"><span class="row-amt amt">€&nbsp;60,00</span><span class="row-note amt">→ €&nbsp;33,80</span></span>
+        <span class="radio" role="radio" aria-checked="false"><svg class="i"><use href="#i-check"/></svg></span>
+      </label>
+      <label class="row choice">
+        <span class="tile tile-neutral"><svg class="i"><use href="#i-wallet"/></svg></span>
+        <span class="row-main"><span class="row-title">Klaar om toe te wijzen</span></span>
+        <span class="row-trail"><span class="row-amt amt">€&nbsp;312,40</span><span class="row-note amt">→ €&nbsp;286,20</span></span>
+        <span class="radio" role="radio" aria-checked="false"><svg class="i"><use href="#i-check"/></svg></span>
+      </label>
+      <a class="row more-row" href="#">
+        <span class="tile tile-neutral"><svg class="i"><use href="#i-list"/></svg></span>
+        <span class="row-main"><span class="row-title">Andere categorie</span></span>
+        <span class="row-chev"><svg class="i"><use href="#i-chev-r"/></svg></span>
+      </a>
+    </section>
+
+    <div class="sh-sec"><h3>Bedrag</h3></div>
+    <label class="field"><span class="field-label">Verplaatsen</span><span class="field-value amt"><span class="cur">€</span>26,20</span></label>
+    <p class="field-foot">Dekt het hele tekort: Uit eten komt op <span class="amt">€&nbsp;0,00</span>.</p>
+
+    <div class="sh-actions"><button class="btn btn-lg btn-ink">Verplaats <span class="amt">€&nbsp;26,20</span></button></div>
+  </div>
+</section>

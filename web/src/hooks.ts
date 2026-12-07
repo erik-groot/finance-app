@@ -83,3 +83,34 @@ export function useInView(onHit: () => void, enabled: boolean): (el: Element | n
     obs.current.observe(el);
   }, [enabled]);
 }
+
+/** True while a CSS media query matches (e.g. '(min-width: 900px)'); follows changes. */
+export function useMediaQuery(query: string): boolean {
+  const get = () => typeof matchMedia === 'function' && matchMedia(query).matches;
+  const [matches, setMatches] = useState<boolean>(get);
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const mql = matchMedia(query);
+    const onChange = () => setMatches(mql.matches);
+    onChange();
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, [query]);
+  return matches;
+}
+
+/** Media query for the desktop shell (sidebar + page toolbar). Matches the CSS breakpoint. */
+export const DESKTOP_QUERY = '(min-width: 900px)';
+
+/** Toggles html.is-scrolled once the window has scrolled past `threshold` px (inline title + scroll edge). */
+export function useScrolledClass(threshold = 24): void {
+  useEffect(() => {
+    const root = document.documentElement;
+    let raf = 0;
+    const update = () => { raf = 0; root.classList.toggle('is-scrolled', window.scrollY > threshold); };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, [threshold]);
+}

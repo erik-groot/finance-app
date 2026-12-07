@@ -1,7 +1,10 @@
 // Shared chart pieces: scrubbing (pointer + keyboard), tooltip, legend, axis label helpers.
+// Look: design/mockups/final/kit.css "Chart" (quiet paper charts: ≤ 3 dashed gridlines, 12px --ink-3 labels on the
+// trailing edge with class "amt y-tick", no axis lines, accent for the highlighted series).
 import type { ComponentChildren, JSX } from 'preact';
 import { useState } from 'preact/hooks';
 import { clamp, nearestIndex } from '../../lib/scale.ts';
+import { textWidth } from './logic.ts';
 
 export interface ScrubHandlers {
   onPointerDown: (e: PointerEvent) => void;
@@ -60,7 +63,7 @@ export function useScrub(xs: number[], onChange?: (i: number | null) => void): [
   }];
 }
 
-/** Tooltip anchored at x (container pixels), clamped to stay inside the chart. */
+/** Tooltip anchored at x (container pixels), clamped to stay inside the chart. Paper popover, never glass. */
 export function Tooltip(props: { x: number; width: number; children: ComponentChildren; top?: number; estWidth?: number }): JSX.Element {
   const est = props.estWidth ?? 176;
   const left = clamp(props.x, est / 2 + 2, Math.max(est / 2 + 2, props.width - est / 2 - 2));
@@ -71,22 +74,49 @@ export function Tooltip(props: { x: number; width: number; children: ComponentCh
   );
 }
 
-export function TipRow(props: { color?: string; label: ComponentChildren; value: ComponentChildren; strong?: boolean; line?: boolean }): JSX.Element {
+/**
+ * One tooltip line: swatch, value (money: class "amt"), label. `kind` picks a kit swatch (in/uit bars, the net
+ * line); otherwise `color` fills a small square (or a short line with `line`).
+ */
+export function TipRow(props: {
+  color?: string;
+  kind?: SwatchKind;
+  label: ComponentChildren;
+  value: ComponentChildren;
+  strong?: boolean;
+  line?: boolean;
+}): JSX.Element {
   return (
     <div class={`tip-row${props.strong ? ' tip-strong' : ''}`}>
-      {props.color ? <span class={props.line ? 'tip-key tip-key-line' : 'tip-key'} style={{ background: props.color }} /> : <span class="tip-key tip-key-none" />}
+      <Swatch kind={props.kind} color={props.color} line={props.line} />
       <span class="tip-value amt">{props.value}</span>
       <span class="tip-label">{props.label}</span>
     </div>
   );
 }
 
-export function Legend(props: { items: Array<{ key: string; label: string; color: string; line?: boolean }> }): JSX.Element {
+/** Kit legend swatches: bar blocks (in, uit, open month, cut = a bar that runs off the axis) and lines (net = accent, cmp = dotted comparison). */
+export type SwatchKind = 'in' | 'out' | 'part' | 'cut' | 'net' | 'cmp' | 'line' | 'none';
+
+function Swatch(props: { kind?: SwatchKind; color?: string; line?: boolean }): JSX.Element {
+  const kind: SwatchKind | 'blk' = props.kind ?? (props.color ? (props.line ? 'line' : 'blk') : 'none');
+  if (kind === 'none') return <i class="sw-none" aria-hidden="true" />;
+  if (kind === 'net' || kind === 'cmp' || kind === 'line') {
+    return <i class={kind === 'cmp' ? 'sw sw-cmp' : kind === 'net' ? 'sw sw-net' : 'sw'} style={kind === 'line' && props.color ? { borderTopColor: props.color } : undefined} aria-hidden="true" />;
+  }
+  if (kind === 'in' || kind === 'out' || kind === 'part' || kind === 'cut') return <i class={`blk blk-${kind}`} aria-hidden="true" />;
+  return <i class="blk" style={props.color ? { background: props.color } : undefined} aria-hidden="true" />;
+}
+
+export interface LegendItem { key: string; label: ComponentChildren; color?: string; line?: boolean; kind?: SwatchKind }
+
+/** Chart legend (13px --ink-2, small swatches). */
+export function Legend(props: { items: LegendItem[]; class?: string }): JSX.Element {
   return (
-    <ul class="legend" aria-label="Legenda">
+    <ul class={`chart-legend legend${props.class ? ` ${props.class}` : ''}`} aria-label="Legenda">
       {props.items.map((i) => (
         <li key={i.key}>
-          <span class={i.line ? 'legend-line' : 'legend-swatch'} style={{ background: i.color }} aria-hidden="true" />
+          <Swatch kind={i.kind} color={i.color} line={i.line} />
           {i.label}
         </li>
       ))}
@@ -94,7 +124,7 @@ export function Legend(props: { items: Array<{ key: string; label: string; color
   );
 }
 
-/** Approximate rendered width of an axis label (11px system font, tabular figures). */
+/** Approximate rendered width of an axis label (12px system font, tabular figures). */
 export function labelWidth(s: string): number {
-  return Math.ceil(s.length * 6.4) + 2;
+  return textWidth(s, 12) + 2;
 }

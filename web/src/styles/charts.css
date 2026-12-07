@@ -1,0 +1,122 @@
+/* ---------- charts (hand-written SVG; design/mockups/final/kit.css "Chart", "Bar chart", "Donut") ----------
+   Paper charts: ≤ 3 dashed gridlines, 12px --chart-label ticks on the trailing edge ("amt y-tick"), no axis
+   lines, accent for the highlighted series. Colours come from the --chart-* tokens (tokens.css; .slab overrides
+   them), so the same markup works on paper and on the graphite slab. */
+
+.chart { position: relative; min-width: 0; }
+.chart-fill { position: absolute; inset: 0; }
+.chart-svg {
+  display: block; overflow: visible; touch-action: pan-y;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  border-radius: 8px;
+}
+.chart-svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.chart-empty {
+  display: grid; place-items: center; text-align: center; padding: 16px;
+  font: var(--t-footnote); color: var(--ink-3);
+  border: 1px dashed var(--hair-strong); border-radius: 14px;
+}
+
+/* marks */
+.chart .grid { stroke: var(--chart-grid); stroke-width: 1; stroke-dasharray: 2 4; }
+.chart .line { fill: none; stroke: var(--chart-line); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.chart .line-cmp { fill: none; stroke: var(--ink-3); stroke-width: 1.6; stroke-dasharray: 0.1 4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.8; }
+.chart .now { stroke: var(--ink-3); stroke-opacity: 0.5; stroke-width: 1; stroke-dasharray: 2 3; }
+.chart .dot { fill: var(--chart-line); stroke: var(--chart-dot-ring); stroke-width: 2.5; }
+.chart .dot-cmp { fill: var(--surface); stroke: var(--ink-3); stroke-width: 1.5; }
+.chart .y-tick, .chart .x-tick { font: 500 12px var(--font); fill: var(--chart-label); font-variant-numeric: tabular-nums; }
+.chart .x-tick.strong { fill: var(--ink-2); font-weight: 600; }
+.chart stop { stop-color: var(--chart-area); }
+.chart .band-hover { fill: var(--ink); opacity: 0.045; }
+.chart .hit { cursor: crosshair; }
+/* Money in SVG text: CSS blur is unreliable on SVG text, so hide it in privacy mode (ticks: base.css). */
+.privacy .chart-svg text.amt { visibility: hidden; }
+
+/* in/uit bars + net line */
+.chart .bar-in { fill: var(--pos); fill-opacity: 0.7; }
+.chart .bar-out { fill: var(--bar-avail); fill-opacity: 0.55; }
+.chart .bar-part { fill-opacity: 0.16; stroke: var(--bar-avail); stroke-width: 1; stroke-dasharray: 2 2; }
+.chart .bar-in.bar-part { stroke: var(--pos); }
+/* a bar that runs off the capped axis: paper gap near its top, its value above it */
+.chart .bar-break { fill: none; stroke: var(--surface); stroke-width: 3; stroke-linecap: butt; }
+.chart .cut-label { font: 600 12px var(--font); fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.chart .net-halo { fill: none; stroke: var(--chart-dot-ring); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.chart .net { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chart .net-dot { fill: var(--chart-dot-ring); stroke: var(--accent); stroke-width: 1.75; }
+.chart .net-dot.is-solid { fill: var(--accent); stroke: var(--chart-dot-ring); stroke-width: 2; }
+
+/* legend */
+.chart-legend { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font: var(--t-footnote); color: var(--ink-2); }
+.chart-legend li { display: inline-flex; align-items: center; }
+.chart-legend b { font-weight: 600; color: var(--ink); margin-left: 4px; }
+.sw { display: inline-block; flex: none; width: 16px; height: 0; margin-right: 6px; border-top: 2px solid var(--accent); border-radius: 2px; }
+.sw-net { border-top-color: var(--accent); }
+.sw-cmp { border-top: 2px dotted var(--ink-3); }
+.blk { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 2.5px; margin-right: 6px; background: var(--bar-avail); }
+.blk-in { background: var(--pos); opacity: 0.7; }
+.blk-out { background: var(--bar-avail); opacity: 0.55; }
+.blk-part { background: transparent; box-shadow: inset 0 0 0 1px var(--bar-avail); opacity: 0.7; }
+@supports (background: color-mix(in srgb, red 50%, transparent)) {
+  .blk-in { background: color-mix(in srgb, var(--pos) 70%, transparent); opacity: 1; }
+  .blk-out { background: color-mix(in srgb, var(--bar-avail) 55%, transparent); opacity: 1; }
+  .blk-part { background: color-mix(in srgb, var(--bar-avail) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bar-avail) 70%, transparent); opacity: 1; }
+}
+.blk-cut { height: 11px; background: linear-gradient(to bottom left, var(--bar-avail) 0 34%, transparent 34% 62%, var(--bar-avail) 62%); opacity: 0.6; }
+.sw-none { display: inline-block; width: 0; }
+
+/* tooltip: paper popover (not glass) */
+.chart-tip {
+  position: absolute; z-index: 5; pointer-events: none;
+  transform: translate(-50%, calc(-100% - 8px));
+  min-width: 150px; max-width: 240px;
+  padding: 8px 12px 9px; border-radius: 14px;
+  background: var(--surface); box-shadow: var(--pop-shadow), 0 0 0 0.5px var(--hair-strong);
+  font: var(--t-footnote); color: var(--ink);
+}
+.tip-title { font-weight: 600; color: var(--ink-2); margin-bottom: 3px; white-space: nowrap; }
+.tip-row { display: grid; grid-template-columns: 16px auto 1fr; align-items: center; gap: 0 6px; line-height: 1.55; }
+.tip-row .sw, .tip-row .blk { margin-right: 0; }
+.tip-value { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tip-strong .tip-value { font-size: 14px; }
+.tip-label { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tip-sub { color: var(--ink-2); margin-top: 2px; white-space: nowrap; }
+
+/* ---------- donut ---------- */
+.donut .sl { fill: var(--cat-fill-l, var(--bar-spent)); stroke: var(--surface); stroke-width: 2; stroke-linejoin: round; }
+.donut .sl-rest { fill: var(--bar-spent); }
+@media (prefers-color-scheme: dark) {
+  .donut .sl { fill: var(--cat-fill-d, var(--bar-spent)); }
+  .donut .sl-rest { fill: var(--bar-spent); }
+}
+.donut .sl.sl-css { fill: inherit; }
+/* "Zonder categorie": hatched neutral (the fill itself is set inline as url(#pattern)) */
+.donut .dn-hatch-bg { fill: var(--sunken); }
+.donut .dn-hatch-line { fill: var(--bar-spent); }
+.donut .lead { fill: none; stroke: var(--ink-3); stroke-opacity: 0.5; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+.donut .dl-name { font: 500 13px var(--font); fill: var(--ink); }
+.donut .dl-pct { font: 500 12px var(--font); fill: var(--ink-3); font-variant-numeric: tabular-nums; }
+.donut .dn-num { font: 600 15px var(--font-display); fill: var(--ink); font-variant-numeric: tabular-nums; }
+.donut .dn-sub { font: 400 12px var(--font); fill: var(--ink-3); }
+.donut-chart { margin-top: 16px; }
+
+/* compact donut with a centre readout */
+.donut-compact { position: relative; flex: none; }
+.donut-compact svg { overflow: visible; display: block; }
+.donut-center {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; pointer-events: none; padding: 0 22%;
+}
+.donut-label { font: var(--t-caption); color: var(--ink-3); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.donut-value { font: 600 17px/22px var(--font-display); letter-spacing: -0.01em; color: var(--ink); }
+.slice { cursor: pointer; transition: opacity 0.15s; }
+.slice.is-dim { opacity: 0.3; }
+.slice:focus-visible { outline: none; stroke: var(--ink); }
+
+/* small trend line in a card */
+.spark { display: block; flex: none; }
+.spark .chart-svg { overflow: visible; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .chart-svg .line, .chart-svg .net, .chart-svg .sl, .chart-svg .bar-in, .chart-svg .bar-out { animation: chart-in 500ms ease-out both; }
+}
+@keyframes chart-in { from { opacity: 0; } to { opacity: 1; } }

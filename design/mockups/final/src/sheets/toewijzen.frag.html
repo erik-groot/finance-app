@@ -1,0 +1,44 @@
+<!-- Assign sheet opened from Toewijzen on the RTA slab (DESIGN §8 Budget): medium detent at the stop below Budget's subtitle.
+     Every option shows the extra amount it takes from Klaar om toe te wijzen; an option that adds € 0,00 or more than is available
+     is disabled with a one-line reason. Action sheet: verb button at the bottom, no header action. -->
+<div class="sheet-scrim"></div>
+<section class="sheet" data-scroll role="dialog" aria-modal="true" aria-labelledby="sh-t" style="--sheet-top:167px">
+  <div class="sheet-grabber"></div>
+  <header class="sheet-head">
+    <button class="btn-round hit" aria-label="Sluiten"><svg class="i"><use href="#i-x"/></svg></button>
+    <h2 class="sheet-title" id="sh-t">Toewijzen</h2>
+    <span class="head-spacer" aria-hidden="true"></span>
+  </header>
+  <div class="sheet-body">
+    <div class="sheet-hero">
+      <span class="sh-label">Klaar om toe te wijzen</span>
+      <div class="hero-num amt"><span class="cur">€</span>312<span class="cents">,40</span></div>
+    </div>
+
+    <div class="sh-sec"><h3>Hoe wil je toewijzen?</h3><span>komt erbij</span></div>
+    <div class="opts" role="radiogroup" aria-label="Manier van toewijzen">
+      <button class="opt is-on" role="radio" aria-checked="true"><svg class="i"><use href="#i-zap"/></svg><span class="opt-name">Nog nodig</span><span class="opt-amt amt">+€&nbsp;88,00</span><span class="opt-sub">2 doelen</span><span class="radio"><svg class="i"><use href="#i-check"/></svg></span></button>
+      <button class="opt" role="radio" aria-checked="false" aria-disabled="true"><svg class="i"><use href="#i-history"/></svg><span class="opt-name">Als vorige maand</span><span class="opt-amt amt">+€&nbsp;0,00</span><span class="opt-sub">al gelijk</span><span class="radio"><svg class="i"><use href="#i-check"/></svg></span></button>
+      <button class="opt" role="radio" aria-checked="false"><svg class="i"><use href="#i-avg"/></svg><span class="opt-name">Gemiddeld uitgegeven</span><span class="opt-amt amt">+€&nbsp;62,50</span><span class="opt-sub">3 categorieën</span><span class="radio"><svg class="i"><use href="#i-check"/></svg></span></button>
+    </div>
+    <p class="opt-desc">Vult alleen de doelen aan die achterlopen.</p>
+
+    <div class="sh-sec"><h3>Wat er verandert</h3><span>2 categorieën</span></div>
+    <section class="card">
+      <div class="chg" style="--cat-tile-l:#DFF7EA;--cat-tile-d:#203329">
+        <span class="tile">🎄</span><span class="chg-name">Kerst</span><span class="chg-amt amt">+€&nbsp;50,00</span>
+        <span class="chg-meta"><span class="amt">€&nbsp;150,00</span> → <span class="amt to">€&nbsp;200,00</span> · <span class="ok"><svg class="i"><use href="#i-check"/></svg>doel bereikt</span></span>
+      </div>
+      <div class="chg" style="--cat-tile-l:#F6EEE9;--cat-tile-d:#322C28">
+        <span class="tile">🧾</span><span class="chg-name">Gemeentelijke belastingen</span><span class="chg-amt amt">+€&nbsp;38,00</span>
+        <span class="chg-meta"><span class="amt">€&nbsp;210,00</span> → <span class="amt to">€&nbsp;248,00</span> · <span class="ok"><svg class="i"><use href="#i-check"/></svg>doel bereikt</span></span>
+      </div>
+      <div class="tw-total"><span>Daarna nog toe te wijzen</span><b class="amt">€&nbsp;224,40</b></div>
+    </section>
+
+    <div class="sh-actions">
+      <button class="btn btn-lg btn-secondary">Zelf verdelen</button>
+      <button class="btn btn-lg btn-ink">Wijs <span class="amt">€&nbsp;88,00</span> toe</button>
+    </div>
+  </div>
+</section>

@@ -1,73 +1,68 @@
-// Budget card on Overzicht: RTA (three states), overspent pill, top 3 "Nog nodig", next month funded, age of money.
+// Budget row on Overzicht (DESIGN.md §8): one single-row card, "Klaar om toe te wijzen € 312,40" with the state
+// of the month underneath ("⊖ 1 overbesteed · ◔ 2 nog nodig", or the age of money when nothing needs attention).
+// Before the budget is started it invites to start it.
 import type { JSX } from 'preact';
-import type { BudgetSummary } from '../../../../shared/types.ts';
-import { useQuery } from '../../api.ts';
-import { fmtMonth, fmtPct, plural } from '../../lib/format.ts';
+import { formatCents } from '../../../../shared/money.ts';
+import { plural } from '../../lib/format.ts';
 import { Icon } from '../icons.tsx';
-import { Amount, Card, cx, Dot, Skeleton } from '../ui.tsx';
-import { SUMMARY_PATH } from './actions.ts';
+import { cx, Skeleton } from '../ui.tsx';
 import { budgetHash, rtaState } from './logic.ts';
+import { useBudgetMonth, useBudgetSummary } from './useBudget.ts';
 
-export function BudgetCard(props: { class?: string }): JSX.Element | null {
-  const q = useQuery<BudgetSummary>(SUMMARY_PATH);
-  const s = q.data;
-  const link = <a class="link" href="#/budget">Budget <Icon name="chevronRight" size={14} /></a>;
+export function BudgetRow(): JSX.Element | null {
+  const sq = useBudgetSummary();
+  const s = sq.data;
+  // The month gives the "nog nodig" count (categories short of their target; overspent ones are counted apart).
+  const mq = useBudgetMonth(s?.started ? s.month : null);
   if (!s) {
-    if (q.error) return null; // the budget API is optional for the dashboard
-    return <Card title="Budget" class={props.class}><Skeleton h="56px" radius="12px" /><Skeleton w="70%" class="mt-1" /></Card>;
+    if (sq.error) return null; // the budget is optional for Overzicht
+    return (
+      <div class="card card-1 dash-row-skel" aria-busy="true" aria-label="Budget laden…">
+        <Skeleton w="36px" h="36px" radius="10px" />
+        <span class="grow"><Skeleton w="70%" h="1em" /><Skeleton w="45%" h="0.8em" class="mt-1" /></span>
+      </div>
+    );
   }
   if (!s.started) {
     return (
-      <Card title="Budget" action={link} class={props.class}>
-        <p class="muted small">Geef elke euro een taak: verdeel je geld over potjes en zie per categorie wat er nog beschikbaar is.</p>
-        <div class="btn-row"><a class="btn btn-primary btn-sm" href="#/budget"><Icon name="envelope" size={16} /><span>Budget starten</span></a></div>
-      </Card>
+      <div class="card card-1">
+        <a class="row" href="#/budget">
+          <span class="tile tile-neutral" aria-hidden="true"><Icon name="wallet" /></span>
+          <span class="row-main">
+            <span class="row-title">Budget starten</span>
+            <span class="row-meta">Geef elke euro een taak en zie per categorie wat er nog beschikbaar is.</span>
+          </span>
+          <span class="row-chev" aria-hidden="true"><Icon name="chevronRight" /></span>
+        </a>
+      </div>
     );
   }
   const st = rtaState(s.readyToAssignCents);
+  const overspent = s.overspentCount;
+  const underfunded = mq.data?.counts.underfunded ?? 0;
+  const title = st === 'negative' ? 'Te veel toegewezen' : st === 'zero' ? 'Alles toegewezen' : 'Klaar om toe te wijzen';
   return (
-    <Card title={`Budget ${fmtMonth(s.month).split(' ')[0]}`} action={link} class={cx('dash-budget', props.class)}>
-      <a class={cx('rta', `rta-${st}`, 'rta-compact', 'rta-link')} href={budgetHash({ month: s.month })}>
-        <span class="rta-icon" aria-hidden="true"><Icon name={st === 'negative' ? 'alert' : st === 'zero' ? 'checkCircle' : 'coinStack'} size={18} /></span>
-        <span class="rta-text">
-          <span class="rta-label">{st === 'negative' ? 'Te veel toegewezen' : st === 'zero' ? 'Alles toegewezen' : 'Klaar om toe te wijzen'}</span>
-          <span class="rta-amount"><Amount cents={Math.abs(s.readyToAssignCents)} proportional /></span>
+    <div class="card card-1">
+      <a class="row dash-budget" href={budgetHash({ month: s.month })}>
+        <span class="tile tile-neutral" aria-hidden="true"><Icon name="wallet" /></span>
+        <span class="row-main">
+          <span class="row-line">
+            <span class="row-title">{title}</span>
+            <span class={cx('row-amt amt', st === 'zero' && 'amt-zero', st === 'negative' && 'neg')}>{formatCents(Math.abs(s.readyToAssignCents))}</span>
+          </span>
+          <span class="row-meta status-line">
+            {overspent > 0 && <span class="neg"><Icon name="minusCircle" />{overspent} overbesteed</span>}
+            {overspent > 0 && underfunded > 0 && <span class="sep" aria-hidden="true">·</span>}
+            {underfunded > 0 && <span class="warn"><Icon name="ring" />{underfunded} nog nodig</span>}
+            {overspent === 0 && underfunded === 0 && (
+              s.ageOfMoneyDays !== null
+                ? <span class="quiet">Leeftijd van je geld {plural(s.ageOfMoneyDays, 'dag', 'dagen')}</span>
+                : <span class="quiet">Alles op schema</span>
+            )}
+          </span>
         </span>
-        {st !== 'zero' && <span class="rta-cta" aria-label={st === 'negative' ? 'Oplossen' : 'Toewijzen'}><Icon name="chevronRight" size={18} /></span>}
+        <span class="row-chev" aria-hidden="true"><Icon name="chevronRight" /></span>
       </a>
-      {s.overspentCount > 0 && (
-        <a class="pill-link pill-danger dash-budget-pill" href={budgetHash({ month: s.month, view: 'overspent' })}>
-          <span class="pill-count">{s.overspentCount}</span>
-          {s.overspentCount === 1 ? 'categorie' : 'categorieën'} overbesteed · <Amount cents={s.overspentCents} />
-          <Icon name="chevronRight" size={16} />
-        </a>
-      )}
-      {s.topUnderfunded.length > 0 && (
-        <div class="dash-budget-need">
-          <div class="dash-budget-sub">
-            <span>Nog nodig</span>
-            <Amount cents={s.underfundedTotalCents} />
-          </div>
-          <ul class="type-list">
-            {s.topUnderfunded.slice(0, 3).map((c) => (
-              <li key={c.categoryId}>
-                <Dot color={c.color} size={8} />
-                <a class="grow truncate dash-budget-cat" href={budgetHash({ month: s.month, cat: c.categoryId })}>{c.name}</a>
-                <span class="env-pill env-underfunded"><Icon name="pie" size={13} strokeWidth={2.2} /><Amount cents={c.underfundedCents} /></span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      <div class="dash-budget-foot">
-        {s.nextMonthFundedPct !== null && (
-          <div class="dash-budget-next">
-            <span class="small">Volgende maand {fmtPct(Math.max(0, Math.min(1, s.nextMonthFundedPct)))} gevuld</span>
-            <span class="env-bar tone-pos" aria-hidden="true"><span class="env-bar-left" style={{ width: `${Math.round(Math.max(0, Math.min(1, s.nextMonthFundedPct)) * 100)}%` }} /></span>
-          </div>
-        )}
-        {s.ageOfMoneyDays !== null && <span class="muted small">Leeftijd van je geld: {plural(s.ageOfMoneyDays, 'dag', 'dagen')}</span>}
-      </div>
-    </Card>
+    </div>
   );
 }

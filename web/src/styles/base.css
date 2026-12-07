@@ -1,0 +1,140 @@
+/* ---------- base ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  font-size: 17px;                       /* phone base (DESIGN §3); 16px from 900px */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  background: var(--bg);
+}
+/* iOS: follow the user's text size (Settings › Larger Text). Only on touch WebKit, so desktop Safari keeps 16/17px. */
+@supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
+  html { font: -apple-system-body; }
+}
+/* Desktop shell: 16px root. Not where the block above applies: an iPad, or a large iPhone in landscape
+   (≥ 900px wide), keeps following Larger Text in the desktop shell too. */
+@supports not ((font: -apple-system-body) and (-webkit-touch-callout: none)) {
+  @media (min-width: 900px) {
+    html { font-size: 16px; }
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+  font: var(--t-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'kern';
+}
+
+/* Page scroll lock while a sheet is open (the split editor re-adds it for the sheet underneath). */
+html.modal-open, html.modal-open body { overflow: hidden; }
+
+h1, h2, h3, h4 { margin: 0; font-weight: 600; letter-spacing: -0.01em; }
+p { margin: 0 0 8px; }
+p:last-child { margin-bottom: 0; }
+a { color: var(--accent); }
+img, svg { display: block; }
+code {
+  font-family: var(--mono);
+  font-size: 0.88em;
+  background: var(--sunken);
+  padding: 1px 5px;
+  border-radius: 5px;
+  word-break: break-word;
+}
+button { font: inherit; color: inherit; }
+input, select, textarea { font: inherit; }
+
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+
+/* ---------- amounts (every money string has class "amt": privacy blur hook) ---------- */
+.amt { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum'; white-space: nowrap; transition: filter 0.2s; }
+.amt-prop { font-variant-numeric: proportional-nums; font-feature-settings: normal; }
+.amt-pos { color: var(--pos); }
+.amt-neg { color: var(--neg); }
+.amt-zero { color: var(--ink-3); }
+/* On an --accent-soft selection (the selected budget table row, the active row in Toewijzen) --ink-3 drops to
+   3.4–4.4:1; --ink-2 keeps ≥ 4.5:1 in both themes. The doubled class outranks the per-view .amt-zero rules. */
+.trw[aria-selected="true"] .amt-zero.amt-zero, .as-row.is-active .amt-zero.amt-zero { color: var(--ink-2); }
+.amt-transfer { color: var(--ink-2); }
+.is-muted, .is-muted.amt { color: var(--ink-3); }
+.privacy .amt { filter: blur(7px); }
+.privacy .y-tick { visibility: hidden; }
+
+/* ---------- helpers ---------- */
+.mono { font-family: var(--mono); font-size: 0.92em; }
+.muted { color: var(--ink-3); }
+.small { font-size: 0.7647rem; }
+.block { display: block; }
+.grow { flex: 1 1 auto; min-width: 0; }
+.truncate, .one-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.center { text-align: center; }
+.right { text-align: right; }
+.pad { padding: 12px; }
+.mt-1 { margin-top: 8px; }
+.mt-2 { margin-top: 16px; }
+.pos { color: var(--pos); }
+.neg { color: var(--neg); }
+.warn { color: var(--warn); }
+.accent { color: var(--accent); }
+.ink-2 { color: var(--ink-2); }
+.ink-3 { color: var(--ink-3); }
+/* Show only on the phone layout / only on the desktop layout (breakpoint 900px) */
+@media (min-width: 900px) { .phone-only { display: none !important; } }
+@media (max-width: 899.98px) { .desk-only { display: none !important; } }
+.sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; border: 0;
+}
+/* 44px hit area for small controls: <button class="… hit">. (Charts also use .hit on an SVG <rect>; neither
+   position nor ::after applies to SVG elements, so this is harmless there.) */
+.hit { position: relative; }
+.hit::after {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
+}
+.skip-link {
+  position: fixed; left: 8px; top: -100px; z-index: 100;
+  background: var(--surface); color: var(--ink);
+  padding: 10px 14px; border-radius: 12px;
+  text-decoration: none; font-weight: 600;
+}
+.skip-link:focus { top: calc(8px + var(--safe-t)); box-shadow: var(--pop-shadow); }
+
+.link {
+  display: inline-flex; align-items: center; gap: 2px;
+  color: var(--accent); font-weight: 500; text-decoration: none;
+  background: none; border: 0; padding: 0; cursor: pointer; font-size: inherit;
+}
+.link:hover { text-decoration: underline; }
+.link .icon { flex: none; }
+
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.stack-sm { display: flex; flex-direction: column; gap: 10px; }
+.stack-12 > * + * { margin-top: 12px; }
+
+/* boot placeholder (before JS) */
+.boot { min-height: 100dvh; display: grid; place-items: center; }
+.boot-mark { width: 44px; height: 44px; border-radius: 12px; background: var(--sunken); animation: pulse 1.4s ease-in-out infinite; }
+
+@keyframes pulse { 0%, 100% { opacity: 0.5; transform: scale(0.96); } 50% { opacity: 0.9; transform: scale(1); } }
+@keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes sheet-in { from { transform: translateY(calc(100% + 16px)); } to { transform: none; } }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes toast-in { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* kept for views that still reference it */
+@keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }

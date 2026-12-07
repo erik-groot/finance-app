@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Budget · Papier &amp; Inkt</title>
+<style>
+/* ── Papier & Inkt tokens ───────────────────────────────────────────── */
+:root {
+  --bg: #F4F2EE;
+  --surface: #FCFBF9;
+  --sunken: #ECE9E3;
+  --tile: #EFECE6;
+  --hairline: rgba(38,32,24,.10);
+  --hairline-2: rgba(38,32,24,.16);
+  --text-1: #262523;
+  --text-2: #6A665F;
+  --text-3: #858079;
+  --accent: #3E5C86;
+  --accent-soft: rgba(62,92,134,.12);
+  --ink: #262523;
+  --on-ink: #FCFBF9;
+  --pos: #2E7552; --warn: #94600F; --neg: #B23E35;
+  --pos-soft: rgba(46,117,82,.12); --warn-soft: rgba(148,96,15,.12); --neg-soft: rgba(178,62,53,.10);
+  --spent: rgba(133,128,121,.30);   /* warm grey: money already spent */
+  --card-shadow: 0 0 0 .5px rgba(38,32,24,.07), 0 1px 2px rgba(34,30,15,.04);
+  --glass-bg: rgba(252,251,249,.70);
+  --glass-rim-top: rgba(255,255,255,.95);
+  --glass-rim: rgba(38,32,24,.08);
+  --glass-edge-low: rgba(38,32,24,.05);
+  --glass-shadow: 0 10px 30px -10px rgba(34,30,15,.24), 0 2px 6px rgba(34,30,15,.06);
+  --glass-fill: rgba(38,32,24,.07);
+  --glass-label: #262523;
+
+  --font-ui: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --r-card: 22px;
+  --r-tile: 10px;
+  --gutter: 20px;
+  --seg-on: #FCFBF9;
+  --seg-on-shadow: 0 0 0 .5px rgba(38,32,24,.10), 0 1px 3px rgba(34,30,15,.10);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #191817;
+    --surface: #22211F;
+    --sunken: #2B2A27;
+    --tile: #2E2C29;
+    --hairline: rgba(255,245,230,.08);
+    --hairline-2: rgba(255,245,230,.14);
+    --text-1: #EDE9E3;
+    --text-2: #A9A39A;
+    --text-3: #837D75;
+    --accent: #93AEDA;
+    --accent-soft: rgba(147,174,218,.16);
+    --ink: #EDE9E3;
+    --on-ink: #191817;
+    --pos: #7FC29E; --warn: #DDAA5E; --neg: #EE8A80;
+    --pos-soft: rgba(127,194,158,.14); --warn-soft: rgba(221,170,94,.15); --neg-soft: rgba(238,138,128,.15);
+    --spent: rgba(169,163,154,.26);
+    --card-shadow: 0 0 0 .5px rgba(255,245,230,.05);
+    --glass-bg: rgba(48,46,43,.66);
+    --glass-rim-top: rgba(255,245,230,.18);
+    --glass-rim: rgba(255,245,230,.10);
+    --glass-edge-low: rgba(0,0,0,.35);
+    --glass-shadow: 0 12px 30px -10px rgba(0,0,0,.65), 0 2px 6px rgba(0,0,0,.3);
+    --glass-fill: rgba(255,245,230,.10);
+    --glass-label: #EDE9E3;
+    --seg-on: #3D3B37;
+    --seg-on-shadow: 0 0 0 .5px rgba(255,245,230,.08), 0 1px 3px rgba(0,0,0,.35);
+  }
+}
+
+/* ── Base ───────────────────────────────────────────────────────────── */
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0; min-height: 100vh;
+  background: var(--bg); color: var(--text-1);
+  font: 400 17px/22px var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+svg.i { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.amt { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; white-space: nowrap; }
+
+/* ── Fake status bar (device chrome) ────────────────────────────────── */
+.statusbar {
+  position: fixed; inset: 0 0 auto 0; height: 54px; z-index: 50;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 2px 0 0; pointer-events: none; color: var(--text-1);
+}
+.statusbar .time { width: 140px; text-align: center; font: 600 17px/22px var(--font-ui); letter-spacing: -.01em; }
+.statusbar .glyphs { width: 140px; display: flex; justify-content: center; align-items: center; gap: 6px; }
+.island { position: absolute; left: 50%; top: 11px; width: 124px; height: 36px; margin-left: -62px; border-radius: 18px; background: #000; }
+
+/* ── Top bar: scroll edge + floating glass buttons ──────────────────── */
+.edge-top {
+  position: fixed; inset: 0 0 auto 0; height: 124px; z-index: 30; pointer-events: none;
+  background: linear-gradient(to bottom, var(--bg) 0%, var(--bg) 76%, color-mix(in srgb, var(--bg) 55%, transparent) 89%, transparent 100%);
+  opacity: 0; transition: opacity .2s ease;
+}
+.navbar { position: fixed; top: 54px; left: 0; right: 0; height: 44px; z-index: 40; pointer-events: none; }
+.inline-title {
+  position: absolute; left: 0; right: 0; top: 0; height: 44px;
+  display: flex; align-items: center; justify-content: center; gap: 3px;
+  font: 600 17px/22px var(--font-ui); opacity: 0; transform: translateY(4px);
+  transition: opacity .2s ease, transform .2s ease;
+}
+.inline-title svg.i { width: 15px; height: 15px; stroke-width: 2.2; color: var(--text-3); }
+.scrolled .edge-top, .scrolled .inline-title { opacity: 1; transform: none; }
+
+.glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+          backdrop-filter: blur(22px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-rim-top),
+    inset 0 0 0 .5px var(--glass-rim),
+    inset 0 -1px 0 0 var(--glass-edge-low),
+    var(--glass-shadow);
+  color: var(--glass-label);
+}
+.toolbar-group {
+  position: absolute; top: 0; height: 44px;
+  display: flex; border-radius: 22px; pointer-events: auto;
+}
+.toolbar-group.right { right: 16px; }
+.toolbar-group.left { left: 16px; }
+.toolbar-group button { width: 44px; height: 44px; display: grid; place-items: center; }
+.toolbar-group button + button { margin-left: -4px; }
+.toolbar-group svg.i { width: 22px; height: 22px; }
+
+/* ── Layout ─────────────────────────────────────────────────────────── */
+main { padding: 98px var(--gutter) 128px; }
+.eyebrow { margin: 6px 0 0; font: 600 13px/18px var(--font-ui); color: var(--text-2); letter-spacing: .01em; }
+.title-row { display: flex; align-items: center; justify-content: space-between; margin: 0 0 16px; }
+.large-title { margin: 0; font: 700 34px/41px var(--font-ui); letter-spacing: .005em; display: flex; align-items: center; gap: 6px; }
+.large-title svg.i { width: 20px; height: 20px; stroke-width: 2.4; color: var(--text-3); margin-top: 4px; }
+.stepper { display: flex; gap: 8px; }
+.stepper button { width: 36px; height: 36px; border-radius: 18px; background: var(--sunken); color: var(--text-1); display: grid; place-items: center; position: relative; }
+.stepper button::after { content: ""; position: absolute; inset: -4px; } /* 44px hit area */
+.stepper svg.i { width: 18px; height: 18px; stroke-width: 2.2; }
+
+.card { background: var(--surface); border-radius: var(--r-card); box-shadow: var(--card-shadow); }
+
+/* Ready to Assign: quiet paper card, big rounded number, ink capsule (B1, B9) */
+.rta { padding: 16px 16px 0; }
+.rta-label { display: flex; align-items: center; gap: 7px; font: 500 15px/20px var(--font-ui); color: var(--text-2); }
+.rta-label .state { width: 18px; height: 18px; border-radius: 9px; background: var(--pos-soft); color: var(--pos); display: grid; place-items: center; }
+.rta-label .state svg.i { width: 12px; height: 12px; stroke-width: 2.8; }
+.rta-label .chev { margin-left: -2px; }
+.rta-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.rta-amt { font: 600 44px/52px var(--font-display); letter-spacing: -.025em; }
+.rta-amt .cur { font-size: .58em; font-weight: 500; color: var(--text-2); margin-right: .12em; letter-spacing: 0; }
+.rta-amt .cents { font-size: .58em; color: var(--text-2); }
+.btn-ink {
+  height: 44px; padding: 0 20px; border-radius: 22px;
+  background: var(--ink); color: var(--on-ink);
+  font: 600 17px/22px var(--font-ui); letter-spacing: -.005em;
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  box-shadow: 0 1px 2px rgba(34,30,15,.18), inset 0 1px 0 rgba(255,255,255,.10);
+}
+.btn-ink svg.i { width: 18px; height: 18px; stroke-width: 2.2; }
+.rta-foot { margin: 14px -16px 0; padding: 0 16px; border-top: .5px solid var(--hairline-2); display: grid; grid-template-columns: 1fr 1fr; }
+.rta-foot > div { padding: 11px 0 13px; }
+.rta-foot > div + div { padding-left: 16px; border-left: .5px solid var(--hairline-2); }
+.mini-l { font: 400 13px/18px var(--font-ui); color: var(--text-2); }
+.mini-v { margin-top: 1px; font: 600 15px/20px var(--font-ui); }
+
+/* Overspent status row (YNAB mobile banner, calm) */
+.status { margin-top: 12px; min-height: 60px; padding: 10px 10px 10px 14px; display: flex; align-items: center; gap: 12px; }
+.status .ic { width: 34px; height: 34px; border-radius: 17px; background: var(--neg-soft); color: var(--neg); display: grid; place-items: center; flex: none; }
+.status .ic svg.i { width: 19px; height: 19px; stroke-width: 2; }
+.status .txt { flex: 1; min-width: 0; }
+.status .t1 { display: block; font: 600 15px/20px var(--font-ui); }
+.status .t2 { display: block; font: 400 13px/18px var(--font-ui); color: var(--text-2); }
+.btn-soft { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--accent-soft); color: var(--accent); font: 600 15px/20px var(--font-ui); flex: none; position: relative; }
+.btn-soft::after { content: ""; position: absolute; inset: -4px 0; }
+
+/* Segmented filter (B7): counts only when > 0 */
+.seg {
+  margin: 20px 0 0; height: 36px; padding: 2px; border-radius: 18px; background: var(--sunken);
+  display: grid; grid-template-columns: 1fr 1.25fr 1.15fr;
+}
+.seg button { border-radius: 16px; font: 600 13px/32px var(--font-ui); color: var(--text-2); display: flex; align-items: center; justify-content: center; gap: 5px; }
+.seg button .n { font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.seg button[aria-pressed="true"] { background: var(--seg-on); color: var(--text-1); box-shadow: var(--seg-on-shadow); }
+
+/* Groups (B8): sentence-case headings, total right, no grey bars */
+.group { margin-top: 26px; }
+.group.first { margin-top: 0; }
+.group-head { display: flex; align-items: baseline; justify-content: space-between; margin: 0 16px 8px 4px; }
+.group-head h2 { margin: 0; font: 600 17px/22px var(--font-ui); display: flex; align-items: center; gap: 4px; }
+.group-head h2 svg.i { width: 14px; height: 14px; stroke-width: 2.4; color: var(--text-3); align-self: center; }
+.group-head .tot { font: 500 15px/20px var(--font-ui); color: var(--text-2); }
+.col-label { margin: 20px 16px 0 0; text-align: right; font: 500 12px/16px var(--font-ui); color: var(--text-3); }
+
+/* Category rows: emoji slot, name, quiet bar, available */
+.cat { display: grid; grid-template-columns: 34px 1fr auto; column-gap: 12px; align-items: center; padding: 10px 14px 11px; position: relative; }
+.cat + .cat::before { content: ""; position: absolute; top: 0; left: 60px; right: 0; border-top: .5px solid var(--hairline-2); }
+.cat .tile { grid-row: 1 / span 3; align-self: center; width: 34px; height: 34px; border-radius: var(--r-tile); background: var(--tile); display: grid; place-items: center; font-size: 18px; line-height: 1; }
+.cat .nm { font: 500 17px/22px var(--font-ui); }
+.cat .av { grid-column: 3; grid-row: 1; justify-self: end; font: 600 17px/22px var(--font-ui); display: inline-flex; align-items: center; gap: 5px; }
+.cat .av.zero { color: var(--text-2); font-weight: 400; }
+.cat .av .ok { width: 16px; height: 16px; color: var(--pos); stroke-width: 2.1; }
+.pill { height: 28px; margin: -3px -2px -3px 0; padding: 0 10px 0 7px; border-radius: 14px; font-weight: 600 !important; }
+.pill svg.i { width: 15px; height: 15px; stroke-width: 2.1; }
+.pill.over { background: var(--neg-soft); color: var(--neg); }
+.pill.under { background: var(--warn-soft); color: var(--warn); }
+.bar { grid-column: 2 / span 2; grid-row: 2; height: 3px; margin-top: 7px; border-radius: 1.5px; background: var(--sunken); display: flex; overflow: hidden; }
+.bar i { display: block; height: 100%; }
+.bar .s { background: var(--spent); }
+.bar .a { background: var(--accent); opacity: .78; }
+.bar .o { background: var(--neg); }
+.bar .need { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--warn) 55%, transparent) 0 2px, transparent 2px 4px); }
+.bar i + i { margin-left: 2px; }
+.meta { grid-column: 2 / span 2; grid-row: 3; margin-top: 6px; font: 400 13px/18px var(--font-ui); color: var(--text-2); display: flex; justify-content: space-between; gap: 8px; }
+.meta.warn { color: var(--warn); }
+.meta.neg { color: var(--neg); }
+.meta .r { color: var(--text-3); }
+
+/* ── Bottom edge + floating capsule tab bar ─────────────────────────── */
+.edge-bottom {
+  position: fixed; inset: auto 0 0 0; height: 118px; z-index: 30; pointer-events: none;
+  background: linear-gradient(to top, color-mix(in srgb, var(--bg) 92%, transparent) 0%, color-mix(in srgb, var(--bg) 60%, transparent) 45%, transparent 100%);
+}
+.tabbar {
+  position: fixed; z-index: 40; left: 21px; right: 21px; bottom: 21px; height: 62px;
+  padding: 2px; border-radius: 31px;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+}
+.tab-lens {
+  position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 5);
+  border-radius: 29px; background: var(--glass-fill);
+  transform: translateX(calc(var(--i, 0) * 100%));
+}
+.tab { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 29px; font: 600 10px/12px var(--font-ui); letter-spacing: .01em; color: var(--glass-label); }
+.tab svg.i { width: 26px; height: 26px; stroke-width: 1.75; }
+.tab[aria-current="page"] { color: var(--accent); }
+.tab[aria-current="page"] svg.i { stroke-width: 2; }
+.chev { color: var(--text-3); width: 16px !important; height: 16px !important; stroke-width: 2.2 !important; }
+</style>
+</head>
+<body>
+
+<!-- device chrome -->
+<div class="statusbar" aria-hidden="true">
+  <span class="time">9:41</span>
+  <span class="island"></span>
+  <span class="glyphs">
+    <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="7.5" width="3.2" height="4.5" rx="1"/><rect x="4.8" y="5.2" width="3.2" height="6.8" rx="1"/><rect x="9.6" y="2.8" width="3.2" height="9.2" rx="1"/><rect x="14.4" y="0" width="3.2" height="12" rx="1"/></svg>
+    <svg width="17" height="12" viewBox="0 0 17 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M1.3 4.4a10.4 10.4 0 0 1 14.4 0"/><path d="M3.9 7.1a6.6 6.6 0 0 1 9.2 0"/><path d="M6.6 9.8a2.8 2.8 0 0 1 3.8 0"/></svg>
+    <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.8" fill="none" stroke="currentColor" opacity=".38"/><rect x="2.2" y="2.2" width="19.6" height="8.6" rx="2.4" fill="currentColor"/><path d="M25.2 4.6v3.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".38"/></svg>
+  </span>
+</div>
+
+<div class="edge-top" aria-hidden="true"></div>
+<header class="navbar">
+  <div class="inline-title">November 2026<svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+  <div class="toolbar-group right glass">
+    <button aria-label="Bedragen verbergen"><svg class="i" viewBox="0 0 24 24"><path d="M2.5 12s3.4-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.4 6.5-9.5 6.5S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.9"/></svg></button>
+    <button aria-label="Menu"><svg class="i" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg></button>
+  </div>
+</header>
+
+<main>
+  <p class="eyebrow">Nog 12 dagen deze maand</p>
+  <div class="title-row">
+    <h1 class="large-title">November <svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></h1>
+    <div class="stepper">
+      <button aria-label="Vorige maand"><svg class="i" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+      <button aria-label="Volgende maand"><svg class="i" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Klaar om toe te wijzen -->
+  <section class="card rta" aria-label="Klaar om toe te wijzen">
+    <a class="rta-label" href="#opbouw">
+      <span class="state"><svg class="i" viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></span>
+      Klaar om toe te wijzen
+      <svg class="i chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+    </a>
+    <div class="rta-main">
+      <span class="rta-amt amt"><span class="cur">€</span>312<span class="cents">,40</span></span>
+      <button class="btn-ink">Toewijzen</button>
+    </div>
+    <div class="rta-foot">
+      <div><div class="mini-l">Toegewezen</div><div class="mini-v amt">€ 2.793,85</div></div>
+      <div><div class="mini-l">Leeftijd van je geld</div><div class="mini-v">57 dagen</div></div>
+    </div>
+  </section>
+
+  <!-- Only shown when something is overspent -->
+  <div class="card status">
+    <span class="ic"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12h7"/></svg></span>
+    <span class="txt">
+      <span class="t1">Uit eten <span class="amt">€ 26,20</span> rood</span>
+      <span class="t2">1 categorie overbesteed</span>
+    </span>
+    <button class="btn-soft">Dekken</button>
+  </div>
+
+  <div class="seg" role="group" aria-label="Weergave">
+    <button aria-pressed="true">Alles</button>
+    <button aria-pressed="false">Nog nodig <span class="n">2</span></button>
+    <button aria-pressed="false">Beschikbaar</button>
+  </div>
+
+  <div class="col-label">Beschikbaar</div>
+
+  <!-- Maandelijks vast -->
+  <section class="group first">
+    <div class="group-head">
+      <h2>Maandelijks vast <svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></h2>
+      <span class="tot amt">€ 34,76</span>
+    </div>
+    <div class="card">
+      <div class="cat"><span class="tile">🏠</span><span class="nm">Huur</span>
+        <span class="av zero amt"><svg class="i ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8.4 12.2 2.4 2.4 4.8-4.9"/></svg>€ 0,00</span>
+        <span class="bar"><i class="s" style="width:100%"></i></span></div>
+      <div class="cat"><span class="tile">⚡️</span><span class="nm">Energie</span>
+        <span class="av zero amt"><svg class="i ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8.4 12.2 2.4 2.4 4.8-4.9"/></svg>€ 0,00</span>
+        <span class="bar"><i class="s" style="width:100%"></i></span></div>
+      <div class="cat"><span class="tile">💧</span><span class="nm">Water</span>
+        <span class="av amt">€ 24,00</span>
+        <span class="bar"><i class="a" style="width:100%"></i></span></div>
+      <div class="cat"><span class="tile">📱</span><span class="nm">Telefoon</span>
+        <span class="av zero amt">€ 0,00</span>
+        <span class="bar"><i class="s" style="width:100%"></i></span></div>
+      <div class="cat"><span class="tile">📺</span><span class="nm">Streaming</span>
+        <span class="av amt">€ 10,76</span>
+        <span class="bar"><i class="s" style="width:56.5%"></i><i class="a" style="flex:1"></i></span></div>
+      <div class="cat"><span class="tile">🛡️</span><span class="nm">Zorgverzekering</span>
+        <span class="av zero amt">€ 0,00</span>
+        <span class="bar"><i class="s" style="width:100%"></i></span></div>
+    </div>
+  </section>
+
+  <!-- Jaarlijks vast -->
+  <section class="group">
+    <div class="group-head">
+      <h2>Jaarlijks vast <svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></h2>
+      <span class="tot amt">€ 669,00</span>
+    </div>
+    <div class="card">
+      <div class="cat"><span class="tile">🚗</span><span class="nm">Wegenbelasting</span>
+        <span class="av amt">€ 270,00</span>
+        <span class="bar"><i class="a" style="width:100%"></i></span>
+        <span class="meta"><span><span class="amt">€ 45,00</span> per maand · op schema</span></span></div>
+      <div class="cat"><span class="tile">🏛️</span><span class="nm">Museumkaart</span>
+        <span class="av amt"><svg class="i ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8.4 12.2 2.4 2.4 4.8-4.9"/></svg>€ 189,00</span>
+        <span class="bar"><i class="a" style="width:100%"></i></span>
+        <span class="meta"><span>Volledig gespaard</span></span></div>
+      <div class="cat"><span class="tile">🧾</span><span class="nm">Gemeentelijke belastingen</span>
+        <span class="av amt pill under"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5A8.5 8.5 0 0 1 20.5 12H12Z" fill="currentColor" stroke="none"/></svg>€ 210,00</span>
+        <span class="bar"><i class="a" style="width:84.7%"></i><i class="need" style="flex:1"></i></span>
+        <span class="meta warn"><span>Nog <span class="amt">€ 38,00</span> nodig vóór 31 jan</span></span></div>
+    </div>
+  </section>
+
+  <!-- Variabele kosten -->
+  <section class="group">
+    <div class="group-head">
+      <h2>Variabele kosten <svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></h2>
+      <span class="tot amt">€ 303,00</span>
+    </div>
+    <div class="card">
+      <div class="cat"><span class="tile">🛒</span><span class="nm">Boodschappen</span>
+        <span class="av amt">€ 137,65</span>
+        <span class="bar"><i class="s" style="width:69.4%"></i><i class="a" style="flex:1"></i></span></div>
+      <div class="cat"><span class="tile">🍽️</span><span class="nm">Uit eten</span>
+        <span class="av amt pill over"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 12h7"/></svg>€ -26,20</span>
+        <span class="bar"><i class="s" style="width:82.1%"></i><i class="o" style="flex:1"></i></span>
+        <span class="meta neg"><span><span class="amt">€ 146,20</span> uitgegeven, <span class="amt">€ 120,00</span> toegewezen</span></span></div>
+      <div class="cat"><span class="tile">⛽️</span><span class="nm">Brandstof</span>
+        <span class="av amt">€ 61,60</span>
+        <span class="bar"><i class="s" style="width:58.9%"></i><i class="a" style="flex:1"></i></span></div>
+      <div class="cat"><span class="tile">🚆</span><span class="nm">OV</span>
+        <span class="av amt">€ 42,90</span>
+        <span class="bar"><i class="s" style="width:42.8%"></i><i class="a" style="flex:1"></i></span></div>
+      <div class="cat"><span class="tile">👕</span><span class="nm">Kleding</span>
+        <span class="av amt">€ 60,00</span>
+        <span class="bar"><i class="a" style="width:100%"></i></span></div>
+      <div class="cat"><span class="tile">🎁</span><span class="nm">Cadeaus</span>
+        <span class="av amt">€ 27,05</span>
+        <span class="bar"><i class="s" style="width:32.4%"></i><i class="a" style="flex:1"></i></span></div>
+    </div>
+  </section>
+
+  <!-- Spaarpotjes -->
+  <section class="group">
+    <div class="group-head">
+      <h2>Spaarpotjes <svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></h2>
+      <span class="tot amt">€ 1.770,00</span>
+    </div>
+    <div class="card">
+      <div class="cat"><span class="tile">✈️</span><span class="nm">Vakantie</span>
+        <span class="av amt">€ 1.240,00</span>
+        <span class="bar"><i class="a" style="width:100%"></i></span></div>
+      <div class="cat"><span class="tile">🛠️</span><span class="nm">Onderhoud huis</span>
+        <span class="av amt">€ 380,00</span>
+        <span class="bar"><i class="a" style="width:100%"></i></span></div>
+      <div class="cat"><span class="tile">🎄</span><span class="nm">Kerst</span>
+        <span class="av amt pill under"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5A8.5 8.5 0 0 1 20.5 12H12Z" fill="currentColor" stroke="none"/></svg>€ 150,00</span>
+        <span class="bar"><i class="a" style="width:75%"></i><i class="need" style="flex:1"></i></span>
+        <span class="meta warn"><span>Nog <span class="amt">€ 50,00</span> nodig vóór 15 dec</span></span></div>
+    </div>
+  </section>
+</main>
+
+<div class="edge-bottom" aria-hidden="true"></div>
+<nav class="tabbar glass" aria-label="Hoofdnavigatie" style="--i:1">
+  <span class="tab-lens" aria-hidden="true"></span>
+  <a class="tab" href="overzicht.html"><svg class="i" viewBox="0 0 24 24"><path d="M4 10.4 12 4l8 6.4V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5.5H5.5A1.5 1.5 0 0 1 4 19Z"/></svg><span>Overzicht</span></a>
+  <a class="tab" href="budget.html" aria-current="page"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 7.5v10a2 2 0 0 0 2 2h12a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 18.5 8.5h-12a2 2 0 0 1-2-2 2 2 0 0 1 2-2H17"/><circle cx="16.3" cy="14" r="1.1" fill="currentColor" stroke="none"/></svg><span>Budget</span></a>
+  <a class="tab" href="#transacties"><svg class="i" viewBox="0 0 24 24"><path d="M7.5 4 4 7.5 7.5 11"/><path d="M4 7.5h12.5"/><path d="m16.5 13 3.5 3.5-3.5 3.5"/><path d="M20 16.5H7.5"/></svg><span>Transacties</span></a>
+  <a class="tab" href="#rapporten"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="12.5" width="4" height="7.5" rx="1.3"/><rect x="10" y="4" width="4" height="16" rx="1.3"/><rect x="16" y="8.5" width="4" height="11.5" rx="1.3"/></svg><span>Rapporten</span></a>
+  <a class="tab" href="#meer"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="8.2" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="15.8" cy="12" r="1.1" fill="currentColor" stroke="none"/></svg><span>Meer</span></a>
+</nav>
+
+<script>
+  const sync = () => document.documentElement.classList.toggle('scrolled', window.scrollY > 52);
+  addEventListener('scroll', sync, { passive: true }); sync();
+</script>
+</body>
+</html>

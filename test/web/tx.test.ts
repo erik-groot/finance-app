@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Category, CategoryGroup, Transaction } from '../../shared/types.ts';
-import { fold, groupByDate, groupCategories, initials } from '../../web/src/lib/tx.ts';
+import {
+  accountLabels, amountWidthCh, dayHeading, featuredCategories, fold, groupByDate, groupCategories, heroParts, initials, partsLabel, pushRecent,
+  sharePct, sheetFilterCount, suggestCategories, weekdayDate,
+} from '../../web/src/lib/tx.ts';
 import { foldTail, SEQ_RAMP, seqCell, seqStep } from '../../web/src/lib/colors.ts';
 
 let nextId = 1;
@@ -17,19 +20,22 @@ function tx(p: Partial<Transaction>): Transaction {
   };
 }
 
-test('groupByDate keeps order and nets only booked, non-transfer amounts per day', () => {
+// The redesign (DESIGN §6 Day section) counts pending rows in the day total: "Day totals leave out transfers between
+// own accounts and include pending transactions" (budget activity is what leaves pending out). This test used to
+// expect the pending row to be excluded.
+test('groupByDate keeps order and nets non-transfer amounts per day, pending included', () => {
   const items = [
     tx({ bookingDate: '2026-12-02', amountCents: -350 }),
     tx({ bookingDate: '2026-12-02', amountCents: -350 }),           // two identical coffees: both count
     tx({ bookingDate: '2026-12-02', amountCents: -5000, isTransfer: true }), // to savings: excluded
     tx({ bookingDate: '2026-12-01', amountCents: 250000 }),
-    tx({ bookingDate: '2026-12-01', amountCents: -1999, status: 'pending' }), // pending: excluded
+    tx({ bookingDate: '2026-12-01', amountCents: -1999, status: 'pending' }), // pending: counts
     tx({ bookingDate: '2026-11-30', amountCents: -1200 }),
   ];
   const groups = groupByDate(items);
   assert.deepEqual(groups.map((g) => [g.date, g.items.length, g.totalCents]), [
     ['2026-12-02', 3, -700],
-    ['2026-12-01', 2, 250000],
+    ['2026-12-01', 2, 248001],
     ['2026-11-30', 1, -1200],
   ]);
   assert.deepEqual(groupByDate([]), []);
@@ -106,4 +112,87 @@ test('seqStep/seqCell: empty cells get no fill, steps are monotonic and clamp, s
   for (let i = 1; i < steps.length; i++) assert.ok(steps[i] >= steps[i - 1], 'larger values never get a lower step');
   assert.ok(seqStep(0.25)! > (SEQ_RAMP.length - 1) / 4, 'square-root scaling lifts small values');
   assert.deepEqual(seqCell(1), { background: 'var(--seq-12)', color: 'var(--seq-ink-12)' });
+});
+
+// ---------- Grafiet & Papier transaction list and sheet helpers ----------
+
+test('dayHeading and weekdayDate: Vandaag, Gisteren, then a capitalised weekday (year only when it differs)', () => {
+  assert.equal(dayHeading('2026-11-18', '2026-11-18'), 'Vandaag');
+  assert.equal(dayHeading('2026-11-17', '2026-11-18'), 'Gisteren');
+  assert.equal(dayHeading('2026-11-16', '2026-11-18'), 'Maandag 16 november');
+  assert.equal(dayHeading('2026-12-31', '2027-01-01'), 'Gisteren', 'across a year boundary');
+  assert.equal(dayHeading('2025-12-30', '2026-01-02'), 'Dinsdag 30 december 2025');
+  assert.equal(weekdayDate('2026-11-17', '2026-11-18'), 'Dinsdag 17 november', 'the sheet never says Gisteren');
+});
+
+test('heroParts splits a formatted amount into currency, whole part and cents', () => {
+  assert.deepEqual(heroParts(-8650), { prefix: '€', whole: '-86', cents: ',50' });
+  assert.deepEqual(heroParts(345000), { prefix: '+€', whole: '3.450', cents: ',00' });
+  assert.deepEqual(heroParts(345000, { sign: false }), { prefix: '€', whole: '3.450', cents: ',00' });
+  assert.deepEqual(heroParts(0), { prefix: '€', whole: '0', cents: ',00' }, 'no sign and no negative zero');
+  assert.deepEqual(heroParts(-123456789), { prefix: '€', whole: '-1.234.567', cents: ',89' });
+});
+
+test('accountLabels: short type words when a type is unique, stored names otherwise', () => {
+  const labels = accountLabels([
+    { id: 1, name: 'Rabobank ...6789', type: 'checking' },
+    { id: 2, name: 'Rabo Spaarrekening ...5264', type: 'savings' },
+    { id: 3, name: 'Rabo GoldCard ...9876', type: 'credit_card' },
+    { id: 4, name: 'Vakantiepot', type: 'savings' },
+    { id: 5, name: 'Oude rekening', type: 'checking', isArchived: true },
+  ]);
+  assert.equal(labels.get(1), 'Betaal', 'the archived checking account does not make Betaal ambiguous');
+  assert.equal(labels.get(2), 'Rabo Spaarrekening ...5264');
+  assert.equal(labels.get(4), 'Vakantiepot');
+  assert.equal(labels.get(3), 'Creditcard');
+  assert.equal(labels.get(5), 'Oude rekening');
+  assert.equal(accountLabels([]).size, 0);
+});
+
+test('suggestCategories: same payee only, most used first, ties by most recent; splits and transfers ignored', () => {
+  const me = tx({ id: 9000, payee: 'Albert Heijn', categoryId: null });
+  const history = [
+    me,
+    tx({ payee: 'Albert Heijn', categoryId: 20, bookingDate: '2026-10-01' }),
+    tx({ payee: 'albert heijn', categoryId: 20, bookingDate: '2026-10-08' }),
+    tx({ payee: 'Albert Heijn', categoryId: 21, bookingDate: '2026-11-01' }),
+    tx({ payee: 'Albert Heijn', categoryId: 22, bookingDate: '2026-11-03' }),
+    tx({ payee: 'Albert Heijn to go', categoryId: 23 }),                       // other payee
+    tx({ payee: 'Albert Heijn', categoryId: 24, isTransfer: true }),           // transfer
+    tx({ payee: 'Albert Heijn', categoryId: null, isSplit: true, splits: [] }), // no category
+  ];
+  assert.deepEqual(suggestCategories(history, me), [20, 22, 21]);
+  assert.deepEqual(suggestCategories(history, me, 1), [20]);
+  assert.deepEqual(suggestCategories(history, { id: 1, payee: '' }), []);
+});
+
+test('pushRecent and featuredCategories', () => {
+  assert.deepEqual(pushRecent([3, 2, 1], 2), [2, 3, 1]);
+  assert.deepEqual(pushRecent(null, 5), [5]);
+  assert.deepEqual(pushRecent(['x', 4, -1, 2.5], 7), [7, 4], 'junk from storage is dropped');
+  assert.deepEqual(pushRecent([1, 2, 3, 4, 5, 6], 7), [7, 1, 2, 3, 4, 5]);
+  const available = new Set([1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(featuredCategories([3, 1], [1, 9, 4, 5, 6, 7], available), [3, 1, 4, 5, 6], 'suggested first, no duplicates, unknown ids dropped');
+  assert.deepEqual(featuredCategories([], [], available), []);
+});
+
+test('sharePct, partsLabel and sheetFilterCount', () => {
+  assert.equal(sharePct(-2500, -3835), 65);
+  assert.equal(sharePct(-1335, -3835), 35);
+  assert.equal(sharePct(500, -3835), 13, 'a part the other way still shows its size');
+  assert.equal(sharePct(100, 0), 0);
+  assert.equal(partsLabel(1), '1 deel');
+  assert.equal(partsLabel(2), '2 delen');
+  assert.equal(sheetFilterCount({}), 0);
+  assert.equal(sheetFilterCount({ kind: 'income', q: 'ah' }), 0, 'search and the In/Uit segment are not sheet filters');
+  assert.equal(sheetFilterCount({ accountId: 1, uncategorized: true, kind: 'transfer', from: '2026-01-01' }), 4);
+});
+
+test('amountWidthCh: digits count 1ch, separators less; empty = placeholder width; capped', () => {
+  assert.equal(amountWidthCh('25'), 2.15);
+  assert.equal(amountWidthCh('68,13'), 4.55, 'four digits and a comma');
+  assert.equal(amountWidthCh('-25,00'), 5.2, 'the minus is narrower than a digit');
+  assert.equal(amountWidthCh(''), amountWidthCh('0,00'), 'empty takes the placeholder width');
+  assert.equal(amountWidthCh('1234567890123456'), 12);
+  assert.ok(amountWidthCh('30-4,95') > amountWidthCh('3049'), 'operators take room');
 });

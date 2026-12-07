@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildHash, intQuery, parentOf, parseHash, tabFor } from '../../web/src/lib/route.ts';
+import { buildHash, intQuery, parentLabel, parentOf, parseHash, tabFor } from '../../web/src/lib/route.ts';
 
 test('parseHash: top-level routes and the empty hash', () => {
   assert.equal(parseHash('').name, 'dashboard');
@@ -71,4 +71,15 @@ test('tabFor / parentOf map nested pages to their section', () => {
   assert.equal(parentOf(parseHash('#/accounts/3')), '#/accounts');
   assert.equal(parentOf(parseHash('#/settings/rules')), '#/settings');
   assert.equal(parentOf(parseHash('#/transactions')), null);
+});
+
+test('pushed pages under Meer get a back link, including Rekeningen, Importeren and Weergave', () => {
+  assert.equal(parseHash('#/settings/weergave').name, 'appearance');
+  assert.equal(tabFor('appearance'), 'more');
+  assert.equal(parentOf(parseHash('#/accounts')), '#/settings');
+  assert.equal(parentOf(parseHash('#/import')), '#/settings');
+  assert.equal(parentOf(parseHash('#/settings/weergave')), '#/settings');
+  assert.equal(parentOf(parseHash('#/settings')), null);
+  assert.equal(parentLabel('#/settings'), 'Meer');
+  assert.equal(parentLabel('#/accounts'), 'Rekeningen');
 });

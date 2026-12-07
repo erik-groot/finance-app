@@ -1,0 +1,213 @@
+/* ---------- Rapporten (DESIGN.md §8; design/mockups/final/rapporten.html + rapport-uitgaven.html) ----------
+   Overview: summary card (In / Uit / Netto) + report cards with mini previews; detail pages per report.
+   Page-specific classes are prefixed rp-; shared kit parts (.card, .row, .rank-row, .period-chip, .card-num,
+   chart marks) come from components.css / shell.css / charts.css. */
+
+.rp > .card + .card, .rp-reports > * + * { margin-top: 16px; }
+
+/* Large title (rendered by the shell): break between words only, never inside "Rapporten" (the shell's
+   .large-title wraps anywhere). When title + period chip do not fit, the chip moves under the title. */
+.rp-title { overflow-wrap: normal; word-break: normal; min-width: 0; }
+.title-row:has(.rp-title) { flex-wrap: wrap; row-gap: 6px; column-gap: 8px; }
+
+/* summary card: In / Uit / Netto */
+.rp-sum { padding: 14px 16px 0; }
+.rp-sum-cols {
+  display: grid; grid-template-columns: max-content 0.5px max-content 0.5px max-content;
+  justify-content: space-between; align-items: stretch; column-gap: 8px;
+}
+.rp-sum-cols > div { display: flex; flex-direction: column; min-width: 0; }
+.rp-sum-sep { background: var(--hair); margin: 2px 0; }
+.rp-sum-label { font: var(--t-footnote); color: var(--ink-2); }
+.rp-sum-num { font: 600 1rem/1.3529rem var(--font-display); letter-spacing: -0.005em; margin-top: 2px; white-space: nowrap; }
+.rp-sum.is-tight .rp-sum-num { font-size: 0.8824rem; }
+.rp-sum-verdict { font: var(--t-subhead); color: var(--ink-2); margin: 12px 0 0; padding: 11px 0 13px; border-top: 0.5px solid var(--hair); }
+.rp-sum-verdict b { font-weight: 600; color: var(--ink); }
+.rp-sum-verdict.is-first { margin-top: 0; padding-top: 0; border-top: 0; padding-bottom: 14px; }
+.rp-sum-cols:only-child { padding-bottom: 14px; }
+
+/* report cards: the whole card is the link */
+.rp-reports { margin-top: 24px; }
+.rp-report { display: block; padding: 14px 16px 16px; color: inherit; text-decoration: none; }
+a.rp-report:active { background: var(--press); }
+a.rp-report:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: hover) { a.rp-report:hover .rp-report-title { color: var(--accent); } }
+.rp-report-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+.rp-report-title { font: var(--t-headline); margin: 0; }
+.rp-report-head .row-chev { margin-right: -6px; }
+.rp-verdict { font: var(--t-subhead); color: var(--ink-2); margin: 2px 0 0; }
+.rp-verdict b { font-weight: 600; color: var(--ink); }
+.rp-mini-skel { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+
+/* mini ranked bars (top 4) */
+.rp-mini-rank { margin-top: 14px; }
+.rp-mr-row {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: "tile name amt" "tile meter meter";
+  column-gap: 12px; row-gap: 4px; align-items: center;
+}
+.rp-mr-row + .rp-mr-row { margin-top: 12px; }
+.rp-mr-row > .tile { grid-area: tile; }
+.rp-mr-name { grid-area: name; font: var(--t-subhead); min-width: 0; overflow-wrap: anywhere; }
+.rp-mr-amt { grid-area: amt; align-self: start; font: 500 0.8824rem/1.1765rem var(--font); text-align: right; white-space: nowrap; }
+.rp-mr-meter { grid-area: meter; display: flex; align-items: center; gap: 10px; }
+.rp-mr-bar { flex: 1; height: 4px; border-radius: 2px; background: var(--sunken); overflow: hidden; }
+.rp-mr-bar > i { display: block; height: 100%; width: var(--w); min-width: 3px; border-radius: 2px; background: var(--cat-fill-l, var(--bar-avail)); }
+@media (prefers-color-scheme: dark) { .rp-mr-bar > i { background: var(--cat-fill-d, var(--bar-avail)); } }
+/* money without a category: hatched neutral bar next to the dashed "?" tile */
+.rp-mr-row.is-uncat .rp-mr-bar > i { background: repeating-linear-gradient(135deg, var(--bar-avail) 0 2px, transparent 2px 4.5px); }
+.rp-mr-pct { flex: none; width: 30px; text-align: right; font: 500 0.7059rem/0.9412rem var(--font); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+/* in/uit preview */
+.rp-io { margin-top: 16px; }
+
+/* vermogen: number + sparkline side by side. The number block takes the room left of the 112px sparkline and
+   the delta line breaks before "sinds …" when it does not fit (390pt: "+€ 29.004,08 sinds 1 jan 2026"), so the
+   sparkline stays beside the number. Only a number wider than that room moves the sparkline to its own line. */
+.rp-nw-row { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
+.rp-nw-main { flex: 1 1 180px; }
+.rp-nw-delta { font: var(--t-footnote); color: var(--ink-2); margin: 2px 0 0; }
+.rp-nw-since { white-space: nowrap; }
+.rp-nw-row .spark { margin-left: auto; }
+.rp-delta { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; color: var(--ink-2); }
+.rp-delta.pos { color: var(--pos); }
+.rp-delta.neg { color: var(--neg); }
+.rp-delta svg { flex: none; }
+.rp-delta > .amt { align-self: baseline; }
+.rp-nw-row .spark { margin-bottom: 2px; }
+
+/* compact list previews (Vaste lasten, Top ontvangers) */
+.rp-mini-list { margin-top: 12px; }
+.rp-ml-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 44px; position: relative; }
+.rp-ml-row + .rp-ml-row::before { content: ''; position: absolute; top: 0; left: 40px; right: 0; height: 0.5px; background: var(--hair); }
+.rp-ml-main { display: flex; flex-direction: column; min-width: 0; padding: 5px 0; }
+.rp-ml-title { font: var(--t-subhead); color: var(--ink); }
+.rp-ml-meta { font: 400 0.7059rem/0.9412rem var(--font); color: var(--ink-2); margin-top: 1px; }
+.rp-ml-amt { font: 500 0.8824rem/1.1765rem var(--font); text-align: right; white-space: nowrap; }
+.rp-ml-foot {
+  display: flex; justify-content: space-between; gap: 12px; margin: 6px 0 0; padding-top: 9px; border-top: 0.5px solid var(--hair);
+  font: var(--t-footnote); color: var(--ink-3);
+}
+.rp-ml-foot > span:first-child { min-width: 0; }
+.rp-ml-foot .amt { color: var(--ink-2); white-space: nowrap; }
+
+.rp-foot { margin-top: 14px; }
+
+/* ---------- detail pages ---------- */
+/* donut card (Uitgaven per categorie) and the net worth card share the top line */
+.rp-dn-card, .rp-nw-card { padding: 16px 16px 14px; }
+.rp-dn-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.rp-dn-label { font: 500 0.8824rem/1.1765rem var(--font); color: var(--ink-2); }
+.rp-dn-date { font: var(--t-footnote); color: var(--ink-3); }
+.rp-dn-verdict { font: var(--t-callout); color: var(--ink-2); margin: 4px 0 0; }
+.rp-dn-verdict b { font-weight: 600; color: var(--ink); }
+.rp-nw-chart { margin-top: 14px; }
+.rp-skel-list { margin-top: 16px; padding: 4px 0; }
+
+/* column caption and group heads (the right edge lines up with the amount column, before the chevron) */
+.rp-caption {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  margin: 26px 42px 0 4px; font: 600 0.7647rem/1.0588rem var(--font); color: var(--ink-3);
+}
+.rp-payees .rp-caption { margin-top: 22px; }
+.rp-payees .rp-caption + .card { margin-top: 8px; }
+.rp-ghead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 22px 42px 8px 4px; }
+.rp-caption + .rp-group .rp-ghead { margin-top: 10px; }
+.rp-gname { font: var(--t-headline); min-width: 0; overflow-wrap: anywhere; }
+.rp-gtotal { display: inline-flex; align-items: baseline; gap: 8px; flex: none; font: 500 0.8824rem/1.1765rem var(--font); color: var(--ink-2); white-space: nowrap; }
+.rp-gpct { font-weight: 400; color: var(--ink-3); }
+.rp-uncat { margin-top: 22px; }
+.rp-cat-list > .list-foot { margin-top: 14px; }
+
+/* a label or a count that must stay with its amount or unit ("Uit € 108.156,55", "47 keer") */
+.rp-pair { white-space: nowrap; }
+
+/* payee rows: one-line payee + meta, amount with the average per payment under it */
+.rp-payee .row-trail .row-note { white-space: nowrap; }
+
+/* recurring rows: the price-change note keeps its arrow on the line */
+.rp-rec .row-note { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.rp-rec .row-note svg { flex: none; }
+
+/* monthly detail */
+.rp-chart-card { padding: 16px 16px 14px; }
+.rp-chart-verdict { font: var(--t-callout); color: var(--ink-2); margin: 0 0 14px; }
+.rp-avg { padding: 6px 16px 12px; }
+.rp-avg-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; min-height: 40px; padding: 9px 0; font: var(--t-body); }
+.rp-avg-row + .rp-avg-row { border-top: 0.5px solid var(--hair); }
+.rp-avg-row > span:first-child { color: var(--ink-2); }
+.rp-avg-row .amt { font-weight: 500; white-space: nowrap; }
+.rp-avg-row.strong > span:first-child { color: var(--ink); font-weight: 600; }
+.rp-avg-row.strong .amt { font-weight: 600; }
+.rp-avg-note { font: var(--t-footnote); color: var(--ink-3); margin: 4px 0 0; }
+/* month rows have no tile: the shared .row grid would put the text in the 36px tile column */
+.row.no-tile.rp-month-row { grid-template-columns: minmax(0, 1fr) auto auto; --row-inset: 16px; }
+.rp-month-row .row-meta .amt { white-space: nowrap; }
+.rp-month-row .row-note { white-space: nowrap; }
+.row-amt.pos, .rp-avg-row .pos, .rp-table .pos { color: var(--pos); }
+.row-amt.neg, .rp-avg-row .neg, .rp-table .neg { color: var(--neg); }
+
+/* tables (desktop): paper card, max ~900px, hairlines, tabular numbers */
+.rp-table-card { padding: 0; overflow: hidden; }
+.rp-table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.rp-table { width: 100%; border-collapse: separate; border-spacing: 0; font: var(--t-subhead); }
+.rp-table th, .rp-table td { padding: 11px 12px; text-align: left; white-space: nowrap; vertical-align: middle; border-bottom: 0.5px solid var(--hair); }
+.rp-table th:first-child, .rp-table td:first-child { padding-left: 20px; }
+.rp-table th:last-child, .rp-table td:last-child { padding-right: 20px; }
+.rp-table thead th { font: 600 13px/18px var(--font); color: var(--ink-3); background: var(--surface); }
+.rp-table tbody th { font-weight: 500; }
+.rp-table tbody th a { color: inherit; text-decoration: none; }
+.rp-table tbody tr:last-child th, .rp-table tbody tr:last-child td { border-bottom: 0; }
+.rp-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.rp-table tr.is-link { cursor: pointer; }
+@media (hover: hover) { .rp-table tr.is-link:hover > * { background: color-mix(in srgb, var(--ink) 2.5%, var(--surface)); } }
+.rp-tag { margin-left: 8px; font: var(--t-footnote); color: var(--ink-3); }
+
+/* heatmap: per month × category (accent-hue ramp from tokens, --seq-N) */
+.rp-heat-wrap .section-head { margin-top: 32px; }
+.rp-heat { border-spacing: 2px; font: 500 13px/18px var(--font); }
+.rp-heat th, .rp-heat td { border-bottom: 0; padding: 7px 8px; }
+.rp-heat thead th { padding: 10px 8px 6px; }
+.rp-heat .rp-sticky { position: sticky; left: 0; z-index: 1; background: var(--surface); padding-left: 14px; }
+.rp-heat-name { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; font: var(--t-subhead); }
+.rp-heat-name .tile { flex: none; }
+.rp-heat-cell { border-radius: 6px; }
+.rp-heat-cell a { color: inherit; text-decoration: none; display: block; }
+.rp-heat td.num:not(.rp-heat-cell) { color: var(--ink-2); }
+/* phone: the months scroll sideways under the sticky name column; names wrap (no tile) so the months keep room */
+@media (max-width: 899px) {
+  .rp-heat .rp-sticky { width: 132px; min-width: 132px; max-width: 132px; padding-left: 14px; padding-right: 6px; white-space: normal; }
+  .rp-heat-name { font: 500 13px/17px var(--font); overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
+  .rp-heat-name .tile { display: none; }
+}
+
+/* period menu (portalled; the one temporary glass layer) */
+.rp-menu { min-width: 236px; }
+
+/* phone ≥ 700 (cards get a bit more room, like .card) */
+@media (min-width: 700px) {
+  .rp-sum { padding: 16px 20px 0; }
+  .rp-report { padding: 18px 20px 20px; }
+  .rp-dn-card, .rp-nw-card, .rp-chart-card { padding: 20px 20px 16px; }
+  .rp-avg { padding: 8px 20px 14px; }
+}
+
+/* ---------- desktop: overview as a two-column grid; detail pages ≤ ~900px wide ---------- */
+@media (min-width: 900px) {
+  .rp-overview { max-width: 1120px; }
+  .rp-overview .rp-sum { max-width: none; }
+  /* two balanced columns in reading order (cards of different heights, no holes) */
+  .rp-reports { columns: 2; column-gap: 20px; margin-top: 20px; }
+  .rp-reports > * { break-inside: avoid; -webkit-column-break-inside: avoid; margin: 0 0 20px; }
+  .rp-reports > * + * { margin-top: 0; }
+  .rp-reports + .rp-foot { margin-top: -6px; }
+  /* summary: the three figures sit together on the left instead of spreading over 1100px */
+  .rp-sum-cols { justify-content: start; column-gap: 28px; }
+  .rp-sum-num { font: var(--t-title2); letter-spacing: -0.01em; }
+  .rp-sum.is-tight .rp-sum-num { font-size: 20px; }
+  .rp-detail { max-width: 900px; }
+  .rp-cat { max-width: 1120px; }
+  .rp-cat-cols { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .rp-cat-cols > .rp-dn-card { position: sticky; top: calc(var(--header-h, 84px) + 8px); }
+  .rp-cat-list > .rp-caption:first-child { margin-top: 4px; }
+  .rp-heat-wrap { max-width: 1120px; }
+}

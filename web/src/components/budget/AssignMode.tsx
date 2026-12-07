@@ -7,11 +7,13 @@ import { errorMessage } from '../../api.ts';
 import { fmtMonth } from '../../lib/format.ts';
 import { toast } from '../../state.ts';
 import { Icon } from '../icons.tsx';
-import { Amount, Button, cx, Dot, IconButton, Segmented, Sheet } from '../ui.tsx';
+import { CategoryTile, categoryLabel } from '../CategoryTile.tsx';
+import { Amount, Button, cx, IconButton, Segmented, Sheet } from '../ui.tsx';
 import { autoAssign, setAssigned, undo } from './actions.ts';
 import { AutoMenu, AutoPreview } from './AutoAssign.tsx';
-import { categoryNeed, centsToEdit, eur, evalAssignInput, flatRows, groupNeed, halfNeed, nextNeedId, rtaState } from './logic.ts';
-import { AmountInput, RowPill } from './parts.tsx';
+import { categoryNeed, centsToEdit, evalAssignInput, flatRows, groupNeed, halfNeed, nextNeedId, rtaState } from './logic.ts';
+import { AmountInput, AmtText, AvailAmount, Eur } from './parts.tsx';
+import { scrollBehavior } from './useBudget.ts';
 
 type Filter = 'need' | 'all';
 
@@ -56,7 +58,7 @@ function AssignBody(props: { m: BudgetMonthResponse; onClose: () => void }): JSX
   useEffect(() => {
     if (activeId === null) return;
     const el = document.getElementById(`as-${activeId}`);
-    el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    el?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
   }, [activeId]);
 
   const groups = m.groups
@@ -96,6 +98,8 @@ function AssignBody(props: { m: BudgetMonthResponse; onClose: () => void }): JSX
     return <div class="as-auto"><AutoPreview m={m} strategy={auto} onApplied={() => setAuto(null)} onCancel={() => setAuto('menu')} /></div>;
   }
 
+  // Everything that needs money: target shortfalls and overspent categories. Not called "Nog nodig": on the budget
+  // screen that is the segment for target shortfalls only (its badge would not match this count).
   const needCount = all.filter((r) => categoryNeed(r) > 0).length;
   return (
     <div class="as-body">
@@ -105,13 +109,13 @@ function AssignBody(props: { m: BudgetMonthResponse; onClose: () => void }): JSX
           label="Toon"
           value={filter}
           onChange={setFilter}
-          options={[{ value: 'need', label: `Nog nodig (${needCount})` }, { value: 'all', label: 'Alles' }]}
+          options={[{ value: 'need', label: `Tekort (${needCount})` }, { value: 'all', label: 'Alles' }]}
         />
         <Button small icon="wand" onClick={() => setAuto('menu')}>Automatisch</Button>
       </div>
       {m.readyToAssignCents === 0 && <p class="as-done"><Icon name="checkCircle" size={18} /> Alles toegewezen. Elke euro heeft een taak.</p>}
       {groups.length === 0 && (
-        <p class="muted center pad">{filter === 'need' ? 'Geen categorieën die nog iets nodig hebben.' : 'Geen categorieën.'}</p>
+        <p class="muted center pad">{filter === 'need' ? 'Geen categorieën met een tekort.' : 'Geen categorieën.'}</p>
       )}
       {groups.map(({ g, rows }) => {
         const need = groupNeed(g);
@@ -119,9 +123,9 @@ function AssignBody(props: { m: BudgetMonthResponse; onClose: () => void }): JSX
         return (
           <section class="as-group" key={g.id}>
             <header class="as-group-head">
-              <span class="cat-group-name">{g.name}</span>
+              <span class="as-group-name">{g.name}</span>
               {ids.length > 1 && m.readyToAssignCents >= need && (
-                <Button small variant="ghost" icon="plus" busy={busyGroup === g.id} onClick={() => void fillGroup(g.id, ids)}>Groep vullen {eur(need)}</Button>
+                <Button small variant="ghost" icon="plus" busy={busyGroup === g.id} onClick={() => void fillGroup(g.id, ids)}>Groep vullen <Eur cents={need} /></Button>
               )}
             </header>
             <div class="as-rows">
@@ -147,16 +151,18 @@ function AssignRow(props: { row: BudgetCategoryRow; active: boolean; onActivate:
     <div id={`as-${r.id}`} class={cx('as-row', props.active && 'is-active')}>
       <div class="as-row-main">
         <button type="button" class="as-row-btn" onClick={props.onActivate} aria-expanded={props.active ? 'true' : 'false'}>
-          <Dot color={r.color} />
+          <CategoryTile name={r.name} color={r.color} size={28} />
           <span class="grow as-row-text">
-            <span class="block truncate as-name">{r.name}</span>
-            <small class={cx('hint', need > 0 && `hint-${r.state}`)}>{need > 0 ? `${eur(need)} nodig` : r.hint ?? `Toegewezen ${eur(r.assignedCents)}`}</small>
+            <span class="block as-name">{categoryLabel(r.name)}</span>
+            <small class={cx('hint', need > 0 && `hint-${r.state}`)}>
+              {need > 0 ? <><Eur cents={need} /> nodig</> : r.hint ? <AmtText text={r.hint} /> : <>Toegewezen <Eur cents={r.assignedCents} /></>}
+            </small>
           </span>
         </button>
         {need > 0 && !props.active && (
-          <button type="button" class="quick-chip is-primary as-plus" onClick={() => props.onAssign(r.assignedCents + need)}>+ {eur(need)}</button>
+          <button type="button" class="quick-chip is-primary as-plus" onClick={() => props.onAssign(r.assignedCents + need)}><span>+ <Eur cents={need} /></span></button>
         )}
-        <RowPill row={r} />
+        <AvailAmount row={r} class="as-avail" />
       </div>
       {props.active && (
         <div class="as-controls">
@@ -165,8 +171,8 @@ function AssignRow(props: { row: BudgetCategoryRow; active: boolean; onActivate:
             <Button small variant="primary" onClick={() => props.onAssign(value)} disabled={value === r.assignedCents}>Opslaan</Button>
           </div>
           <div class="quick-chips">
-            {need > 0 && <button type="button" class="quick-chip is-primary" onClick={() => props.onAssign(r.assignedCents + need)}>+ {eur(need)}</button>}
-            {need > 1 && <button type="button" class="quick-chip" onClick={() => props.onAssign(r.assignedCents + half)}>Helft (+ {eur(half)})</button>}
+            {need > 0 && <button type="button" class="quick-chip is-primary" onClick={() => props.onAssign(r.assignedCents + need)}><span>+ <Eur cents={need} /></span></button>}
+            {need > 1 && <button type="button" class="quick-chip" onClick={() => props.onAssign(r.assignedCents + half)}><span>Helft (+ <Eur cents={half} />)</span></button>}
             <button type="button" class="quick-chip" onClick={props.onSkip}>Volgende <Icon name="chevronRight" size={14} /></button>
           </div>
         </div>

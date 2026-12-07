@@ -1,0 +1,37 @@
+/* ---- assign sheet (page-specific: strategy cards .opt + change preview .chg; hero/sh-sec/radio/sh-actions come from kit.css) ---- */
+/* strategy options: three equal cards, each showing what it takes from Klaar om toe te wijzen. Selection = accent ring + accent-soft. */
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.opt{all:unset;box-sizing:border-box;position:relative;display:flex;flex-direction:column;align-items:flex-start;min-height:108px;padding:11px 12px 10px;
+  border-radius:20px;background:var(--surface-2);box-shadow:inset 0 0 0 .5px var(--hair);cursor:pointer;min-width:0}
+.opt>svg.i{width:22px;height:22px;color:var(--ink-2);margin-bottom:6px}
+.opt-name{font:600 .7647rem/1.0588rem var(--font);color:var(--ink);flex:1}
+.opt-amt{font:600 .9412rem/1.2353rem var(--font);color:var(--ink);margin-top:6px}
+.opt-sub{font:400 .7059rem/.9412rem var(--font);color:var(--ink-3)}
+.opt .radio{position:absolute;top:10px;right:10px;width:20px;height:20px}
+.opt .radio svg.i{width:12px;height:12px}
+.opt.is-on{background:var(--accent-soft);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.opt.is-on>svg.i{color:var(--accent)}
+.opt:active{transform:scale(.97)}
+.opt[aria-disabled="true"]{cursor:default;background:transparent;box-shadow:inset 0 0 0 1px var(--hair)}
+.opt[aria-disabled="true"]:active{transform:none}
+.opt[aria-disabled="true"]>svg.i,.opt[aria-disabled="true"] .opt-name,.opt[aria-disabled="true"] .opt-amt{color:var(--ink-3)}
+.opt[aria-disabled="true"] .radio{display:none}
+.opt-desc{font:var(--t-footnote);color:var(--ink-2);margin:8px 4px 0}
+
+/* change preview: tile · name (wraps) · +amount, meta full width */
+.chg{position:relative;display:grid;grid-template-columns:36px minmax(0,1fr) auto;grid-template-areas:"tile name amt" "tile meta meta";column-gap:12px;align-items:start;min-height:64px;padding:11px 16px}
+.chg>.tile{grid-area:tile;align-self:center}
+.chg-name{grid-area:name;font:var(--t-body);min-width:0;overflow-wrap:anywhere}
+.chg-amt{grid-area:amt;font:var(--t-body);font-weight:500;text-align:right}
+.chg-meta{grid-area:meta;font:var(--t-footnote);color:var(--ink-2);margin-top:1px}
+.chg-meta svg.i{margin:0 2px 0 1px}
+.chg-meta .to{color:var(--ink);font-weight:500}
+.chg-meta .ok{color:var(--pos)}
+.card > .chg + .chg::before,.card > .chg + .tw-total::before{content:"";position:absolute;top:0;left:64px;right:0;height:.5px;background:var(--hair)}
+.card > .chg + .tw-total::before{left:16px}
+.tw-total{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:0 16px}
+.tw-total span{font:var(--t-subhead);color:var(--ink-2)}
+.tw-total b{font:var(--t-body);font-weight:600}
+.sheet-hero + .sh-sec{margin-top:14px}
+.sheet .sh-sec{margin-top:18px}
+.sh-actions{padding-top:16px}

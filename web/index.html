@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="nl">
+<html lang="nl" data-glass="helder">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -21,8 +21,17 @@
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <!--APP_CSS-->
   <script>
-    // Apply the privacy blur before first paint (the server setting is synced after load).
-    try { if (localStorage.getItem('fin.hideAmounts') === '1') document.documentElement.classList.add('privacy'); } catch (e) {}
+    // Before first paint: privacy blur (the server setting is synced after load) and the glass mode
+    // (Weergave › Glas: helder | getint | uit, per device).
+    (function () {
+      var h = document.documentElement, g = 'helder';
+      try {
+        if (localStorage.getItem('fin.hideAmounts') === '1') h.classList.add('privacy');
+        var v = localStorage.getItem('fin.glass');
+        if (v === 'getint' || v === 'uit') g = v;
+      } catch (e) {}
+      h.setAttribute('data-glass', g);
+    })();
   </script>
 </head>
 <body>

@@ -13,6 +13,7 @@ export type RouteName =
   | 'rules'
   | 'bank'
   | 'data'
+  | 'appearance'
   | 'notfound';
 
 export type TabName = 'overview' | 'budget' | 'transactions' | 'reports' | 'accounts' | 'more';
@@ -39,6 +40,7 @@ const ROUTES: Array<{ pattern: string; name: RouteName }> = [
   { pattern: '/settings/rules', name: 'rules' },
   { pattern: '/settings/bank', name: 'bank' },
   { pattern: '/settings/data', name: 'data' },
+  { pattern: '/settings/weergave', name: 'appearance' },
 ];
 
 /** Parse '#/accounts/12?tab=x' (leading '#' optional). Unknown paths give name 'notfound'. */
@@ -111,11 +113,27 @@ export function tabFor(name: RouteName): TabName {
 export function parentOf(route: Route): string | null {
   switch (route.name) {
     case 'account': return '#/accounts';
+    case 'accounts':
+    case 'import':
     case 'categories':
     case 'rules':
     case 'bank':
-    case 'data': return '#/settings';
+    case 'data':
+    case 'appearance': return '#/settings';
     default: return null;
+  }
+}
+
+/** Label of the back link for a parent hash from parentOf ('#/settings' → 'Meer'). */
+export function parentLabel(parentHash: string): string {
+  switch (parseHash(parentHash).name) {
+    case 'more': return 'Meer';
+    case 'accounts': return 'Rekeningen';
+    case 'dashboard': return 'Overzicht';
+    case 'budget': return 'Budget';
+    case 'transactions': return 'Transacties';
+    case 'reports': return 'Rapporten';
+    default: return 'Terug';
   }
 }
 

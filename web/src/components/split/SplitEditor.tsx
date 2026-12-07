@@ -1,50 +1,57 @@
-// Split editor sheet (docs/SPLITS.md, UI): divide one transaction over several categories, opened from the
-// transaction sheet ("Splitsen"). Lines with a category, an amount (with arithmetic) and an optional memo, a live
-// "Nog te verdelen" counter, "Verdeel rest", "Onthoud deze verdeling voor <payee>" and "Splitsing opheffen".
+// Split editor (docs/SPLITS.md, DESIGN §8 Transacties): a page pushed inside the transaction sheet (large detent)
+// that divides one transaction over existing categories. Summary card with one muted allocation bar and
+// "Alles verdeeld" / "Nog te verdelen"; parts with their category tile and an inline 38px amount field (arithmetic
+// allowed: 30-4,95); "Deel toevoegen"; "Onthoud deze verdeling" (creates a rule); "Gereed" saves; "Splitsing
+// opheffen". Tapping a part's category pushes a picker page with the part's memo and "Deel verwijderen".
 import type { JSX } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { CategoriesResponse, Category, SplitInput, Transaction, TransactionPatchResponse } from '../../../../shared/types.ts';
 import { formatCents } from '../../../../shared/money.ts';
 import { errorMessage, invalidate, mutate, request, useQuery } from '../../api.ts';
-import { toast } from '../../state.ts';
-import { AmountInput } from '../budget/parts.tsx';
+import { today, toast } from '../../state.ts';
+import { amountWidthCh, partsLabel, sharePct, weekdayDate } from '../../lib/tx.ts';
+import { AmtText } from '../budget/parts.tsx';
+import { CategoryTile, categoryLabel } from '../CategoryTile.tsx';
 import { Icon } from '../icons.tsx';
-import { CategoryPicker } from '../tx.tsx';
-import { Amount, Button, cx, Dot, IconButton, Notice, Sheet, Toggle } from '../ui.tsx';
-import { addLine, checkSplit, fillRemainder, initialLines, removeLine, rescaleDraft, txSign, type SplitLineDraft } from './logic.ts';
+import { CategoryPicker, PageHead, recentCategories, rememberCategory, type BackRef } from '../tx.tsx';
+import { Amount, Button, cx, Notice } from '../ui.tsx';
+import { AllocBar } from './parts.tsx';
+import { addLine, checkSplit, fillRemainder, initialLines, lineCents, removeLine, rescaleDraft, txSign, type SplitLineDraft } from './logic.ts';
 import { saveSplit } from './save.ts';
 
 const MAX_LINES = 50; // same limit as the server
 
+/** True when the text is a sum ('30-4,95'), so the part shows its result. */
+const isExpression = (raw: string): boolean => /\d\s*[-+*/x×]\s*[\d(]/i.test(raw.trim());
+
 /**
- * Mount while open (`{splitting && <SplitSheet … />}`): the state starts fresh from the transaction each time.
- * `onSaved` receives the server's response (the transaction with its new split, and a remembered rule if any).
- * When the server refuses a save, the transaction is fetched again: `onRefreshed` gets the current version (its
- * amount may have changed: a pending row that booked for another amount), `onGone` is called when it no longer
- * exists (a pending row the bank replaced).
+ * Mount while shown: the state starts fresh from the transaction each time. `onSaved` receives the server's
+ * response (the transaction with its new split, and a remembered rule if any). When the server refuses a save,
+ * the transaction is fetched again: `onRefreshed` gets the current version (its amount may have changed: a pending
+ * row that booked for another amount), `onGone` is called when it no longer exists (a pending row the bank replaced).
+ * `backRef`: the sheet's back handler (Esc, scrim, drag), set to this page's back while it is shown.
  */
-export function SplitSheet(props: {
+export function SplitEditor(props: {
   tx: Transaction;
-  onClose: () => void;
+  backRef: BackRef;
+  onBack: () => void;
   onSaved: (res: TransactionPatchResponse) => void;
   onRefreshed?: (tx: Transaction) => void;
   onGone?: () => void;
+  accountLabel?: string;
 }): JSX.Element {
   const [tx, setTx] = useState(props.tx);
   const cats = useQuery<CategoriesResponse>('/api/categories', { live: false });
-  const [lines, setLines] = useState<SplitLineDraft[]>(() => initialLines(props.tx));
+  const [initial] = useState<SplitLineDraft[]>(() => initialLines(props.tx));
+  const [lines, setLines] = useState<SplitLineDraft[]>(initial);
   const [amountNote, setAmountNote] = useState<string | null>(null);
-  const [picking, setPicking] = useState<number | null>(null);
+  const [part, setPart] = useState<number | null>(null);
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState<'save' | 'remove' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Closing this sheet removes the page scroll lock, but the transaction sheet underneath is still open.
-  useEffect(() => () => {
-    requestAnimationFrame(() => {
-      if (document.querySelector('dialog.sheet[open]')) document.documentElement.classList.add('modal-open');
-    });
-  }, []);
+  props.backRef.current = part !== null ? () => setPart(null) : props.onBack;
+  useEffect(() => () => { props.backRef.current = null; }, []);
 
   const catById = useMemo(() => new Map((cats.data?.categories ?? []).map((c) => [c.id, c])), [cats.data]);
   // A split line cannot use a transfer category (the server refuses it), so the picker leaves those out.
@@ -60,15 +67,11 @@ export function SplitSheet(props: {
   // A template needs a category on every line, every line the same way as the transaction and a share for each
   // line, so the server does not remember other splits (check.rememberProblem says why).
   const canRemember = check.rememberProblem === null;
+  const dirty = remember || JSON.stringify(lines.map((l) => [l.categoryId, l.raw.trim(), l.memo.trim()])) !== JSON.stringify(initial.map((l) => [l.categoryId, l.raw.trim(), l.memo.trim()]));
 
   const update = (key: number, patch: Partial<SplitLineDraft>) => {
     setError(null);
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  };
-
-  const pick = (key: number, c: Category | null) => {
-    update(key, { categoryId: c?.id ?? null });
-    setPicking(null);
   };
 
   async function put(body: SplitInput, kind: 'save' | 'remove'): Promise<void> {
@@ -77,15 +80,14 @@ export function SplitSheet(props: {
     try {
       const r = await saveSplit({ mutate, request, invalidate, errorMessage }, tx, body, payee);
       if (r.ok) {
-        props.onSaved(r.res);
         toast(r.message, r.tone, r.tone === 'info' ? { ms: 5000 } : undefined);
-        props.onClose();
+        props.onSaved(r.res);
         return;
       }
       if (r.gone) {
         toast(r.error, 'info', { ms: 6000 });
         if (props.onGone) props.onGone();
-        else props.onClose();
+        else props.onBack();
         return;
       }
       setError(r.error);
@@ -93,9 +95,9 @@ export function SplitSheet(props: {
       if (fresh) {
         props.onRefreshed?.(fresh);
         if (fresh.amountCents !== tx.amountCents) {
-          // The amount changed since the sheet opened (a pending row that booked for another amount).
+          // The amount changed since the editor opened (a pending row that booked for another amount).
           setLines((ls) => rescaleDraft(ls, tx.amountCents, fresh));
-          setAmountNote(`Het bedrag is gewijzigd van ${formatCents(Math.abs(tx.amountCents))} naar ${formatCents(Math.abs(fresh.amountCents))}. De regels zijn omgerekend; controleer ze en sla opnieuw op.`);
+          setAmountNote(`Het bedrag is gewijzigd van ${formatCents(Math.abs(tx.amountCents))} naar ${formatCents(Math.abs(fresh.amountCents))}. De delen zijn omgerekend; controleer ze en kies opnieuw Gereed.`);
           setError(null);
         }
         setTx(fresh);
@@ -106,125 +108,204 @@ export function SplitSheet(props: {
   }
 
   const save = () => {
+    if (!dirty && tx.isSplit) { props.onBack(); return; }
     if (check.problem) { setError(check.problem); return; }
     void put({ lines: check.lines, remember: remember && canRemember }, 'save');
   };
 
-  const footer = (
-    <div class="split-foot">
-      <div class={cx('split-rest', balanced ? 'is-ok' : 'is-off')} role="status" aria-live="polite">
-        <Icon name={balanced ? 'checkCircle' : 'alert'} size={16} />
-        <span class="split-rest-label">{shown < 0 ? 'Te veel verdeeld' : 'Nog te verdelen'}</span>
-        <Amount cents={Math.abs(shown)} class="split-rest-amt" />
-        {!balanced && lines.length > 0 && (
-          <button type="button" class="link small split-fill" onClick={() => { setError(null); setLines((ls) => fillRemainder(ls, tx.amountCents)); }}>
-            Verdeel rest
-          </button>
-        )}
+  // ---- part page: category + memo of one part ----
+  const partIndex = part === null ? -1 : lines.findIndex((l) => l.key === part);
+  if (part !== null && partIndex >= 0) {
+    const line = lines[partIndex];
+    const available = new Set((pickable?.categories ?? []).filter((c) => !c.isHidden).map((c) => c.id));
+    const recent = recentCategories().filter((id) => available.has(id)).slice(0, 5);
+    const pick = (c: Category | null) => {
+      if (c) rememberCategory(c.id);
+      update(line.key, { categoryId: c?.id ?? null });
+      setPart(null);
+    };
+    return (
+      <div class="txpage">
+        <PageHead title={`Deel ${partIndex + 1}`} backLabel="Splitsen" onBack={() => setPart(null)} large />
+        <CategoryPicker
+          categories={pickable}
+          value={line.categoryId}
+          incoming={incoming}
+          onPick={pick}
+          featured={recent}
+          featuredLabel="Recent gebruikt"
+          options={line.categoryId !== null ? [{ key: 'none', label: 'Geen categorie', tile: 'uncat', selected: false, onPick: () => pick(null) }] : []}
+          before={
+            <div class="part-head">
+              <label class="cfield part-memo">
+                <span class="cfield-label">Notitie</span>
+                <input
+                  value={line.memo}
+                  maxLength={200}
+                  placeholder="Optioneel"
+                  aria-label={`Notitie bij deel ${partIndex + 1}`}
+                  onInput={(e) => update(line.key, { memo: (e.currentTarget as HTMLInputElement).value })}
+                  onKeyDown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur(); }}
+                  enterKeyHint="done"
+                />
+              </label>
+              {lines.length > 1 && (
+                <Button variant="destructive" block class="part-remove" icon="trash" onClick={() => { setError(null); setLines((ls) => removeLine(ls, line.key)); setPart(null); }}>
+                  Deel verwijderen
+                </Button>
+              )}
+            </div>
+          }
+        />
       </div>
-      {error ? (
-        <p class="field-error split-error" role="alert">{error}</p>
-      ) : check.problem && balanced ? (
-        <p class="hint split-error">{check.problem}</p>
-      ) : null}
-      <div class="split-actions">
-        <Button variant="ghost" onClick={props.onClose} disabled={busy !== null}>Annuleren</Button>
-        <Button variant="primary" busy={busy === 'save'} disabled={check.problem !== null || busy === 'remove'} onClick={save}>Opslaan</Button>
-      </div>
-    </div>
-  );
+    );
+  }
+
+  // ---- editor ----
+  const parts = lines.map((l) => {
+    const c = lineCents(l.raw, tx.amountCents);
+    const cat = l.categoryId !== null ? catById.get(l.categoryId) : undefined;
+    return { line: l, cents: c, cat };
+  });
+  const allocLabel = `Verdeling: ${parts.filter((p) => p.cents).map((p) => `${p.cat ? categoryLabel(p.cat.name) : 'zonder categorie'} ${sharePct(p.cents ?? 0, tx.amountCents)}%`).join(', ') || 'nog niets verdeeld'}`;
+  const shares = parts.filter((p) => p.cents).map((p) => sharePct(p.cents ?? 0, tx.amountCents));
 
   return (
-    <Sheet
-      open
-      onClose={props.onClose}
-      title={tx.isSplit ? 'Splitsing bewerken' : 'Transactie splitsen'}
-      subtitle={<>{payee} · <Amount cents={tx.amountCents} variant="flow" /></>}
-      footer={footer}
-    >
-      <div class="split-editor">
-        <p class="muted small split-intro">
-          {sign < 0
-            ? 'Bedragen zijn afschrijvingen. Typ een minteken voor een deel dat juist terugkomt.'
-            : 'Bedragen zijn bijschrijvingen. Typ een minteken voor een deel dat juist afgaat.'}
-          {' '}Rekenen mag: 30-4,95.
-        </p>
-        <ol class="split-lines">
-          {lines.map((l, i) => {
-            const cat = l.categoryId !== null ? catById.get(l.categoryId) : undefined;
-            const invalid = check.invalidKeys.includes(l.key);
-            const open = picking === l.key;
-            return (
-              <li class={cx('split-line', invalid && 'is-invalid')} key={l.key}>
-                <div class="split-line-row">
-                  <button
-                    type="button"
-                    class={cx('split-cat', open && 'is-open', l.categoryId === null && 'is-empty')}
-                    aria-expanded={open ? 'true' : 'false'}
-                    onClick={() => setPicking(open ? null : l.key)}
-                  >
-                    <Dot color={cat?.color ?? 'var(--track-strong)'} />
-                    <span class="split-cat-name">{cat?.name ?? (l.categoryId !== null ? 'Categorie' : 'Kies categorie')}</span>
-                    <Icon name="chevronDown" size={14} />
-                  </button>
-                  <div class="split-amt">
-                    <AmountInput
-                      compact
-                      value={l.raw}
-                      onInput={(raw) => update(l.key, { raw })}
-                      label={`Bedrag regel ${i + 1}`}
-                      selectOnFocus
-                      onSubmit={save}
-                    />
-                  </div>
-                  <IconButton icon="x" label={`Regel ${i + 1} verwijderen`} class="split-remove" disabled={lines.length <= 1} onClick={() => { setError(null); setLines((ls) => removeLine(ls, l.key)); if (open) setPicking(null); }} />
-                </div>
+    <div class="txpage split-editor">
+      <PageHead
+        title="Splitsen"
+        backLabel="Transactie"
+        onBack={props.onBack}
+        large
+        action={
+          <Button variant="ink" size="sm" busy={busy === 'save'} disabled={busy === 'remove' || (dirty && check.problem !== null) || (!dirty && !tx.isSplit)} onClick={save}>
+            Gereed
+          </Button>
+        }
+      />
+
+      <section class="card split-sum">
+        <div class="sum-top">
+          <span class="sum-payee">{tx.payee || 'Onbekend'}</span>
+          <Amount cents={tx.amountCents} variant="flow" class="sum-amt" />
+        </div>
+        <p class="sum-meta">{weekdayDate(tx.bookingDate, today.value)} · {props.accountLabel ?? tx.accountName}</p>
+        <AllocBar
+          label={allocLabel}
+          restCents={shown}
+          parts={parts.map((p) => ({ key: p.line.key, cents: p.cents ?? 0, color: p.cat?.color ?? null, label: p.cat?.name ?? '' }))}
+        />
+        <div class={cx('sum-rest', balanced ? 'is-ok' : shown > 0 ? 'is-warn' : 'is-neg')} role="status" aria-live="polite">
+          <span class="rest-label">
+            <Icon name={balanced ? 'checkCircle' : shown > 0 ? 'ring' : 'minusCircle'} size={18} />
+            {balanced ? 'Alles verdeeld' : shown > 0 ? 'Nog te verdelen' : 'Te veel verdeeld'}
+          </span>
+          {!balanced && lines.length > 0 && (
+            <button type="button" class="rest-fill" onClick={() => { setError(null); setLines((ls) => fillRemainder(ls, tx.amountCents)); }}>
+              Verdeel rest
+            </button>
+          )}
+          <Amount cents={Math.abs(shown)} class={cx('rest-amt', balanced && 'amt-zero')} />
+        </div>
+      </section>
+
+      <div class="sh-sec"><h3>Verdeling</h3><span>{partsLabel(lines.length)}</span></div>
+      <section class="card split-lines">
+        {parts.map(({ line: l, cents, cat }, i) => {
+          const invalid = check.invalidKeys.includes(l.key);
+          const name = cat ? categoryLabel(cat.name) : l.categoryId !== null ? 'Categorie' : null;
+          return (
+            <div class={cx('sline', invalid && 'is-invalid')} key={l.key}>
+              {cat ? <CategoryTile name={cat.name} color={cat.color} /> : <CategoryTile uncategorised />}
+              <button type="button" class="sline-cat" onClick={() => setPart(l.key)} aria-label={`Deel ${i + 1}: ${name ?? 'zonder categorie'}. Categorie of notitie wijzigen`}>
+                <span class={cx('sline-name', !name && 'is-empty')}>{name ?? 'Kies categorie'}</span>
+                <span class="sline-meta">
+                  {invalid ? <span class="neg">Bedrag klopt niet</span> : (
+                    <>
+                      <span class="amt">{sharePct(cents ?? 0, tx.amountCents)}%</span>
+                      {isExpression(l.raw) && cents !== null && <> · = <Amount cents={Math.abs(cents)} /></>}
+                    </>
+                  )}
+                  {l.memo.trim() && <> · {l.memo.trim()}</>}
+                </span>
+              </button>
+              <label class={cx('field-sm amt sline-amt', invalid && 'is-invalid')}>
+                <span class="cur" aria-hidden="true">€</span>
                 <input
-                  class="input split-memo"
-                  value={l.memo}
-                  maxLength={200}
-                  placeholder="Notitie (optioneel)"
-                  aria-label={`Notitie regel ${i + 1}`}
-                  onInput={(e) => update(l.key, { memo: (e.currentTarget as HTMLInputElement).value })}
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  placeholder="0,00"
+                  value={l.raw}
+                  style={{ '--len': amountWidthCh(l.raw) }}
+                  aria-label={`Bedrag deel ${i + 1}`}
+                  aria-invalid={invalid ? 'true' : undefined}
+                  onFocus={(e) => (e.currentTarget as HTMLInputElement).select()}
+                  onInput={(e) => update(l.key, { raw: (e.currentTarget as HTMLInputElement).value })}
+                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.currentTarget as HTMLInputElement).blur(); } }}
                 />
-                {open && (
-                  <div class="cat-pick-panel split-pick">
-                    <CategoryPicker categories={pickable} value={l.categoryId} incoming={incoming} autoFocus onPick={(c) => pick(l.key, c)} />
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-        <div class="split-add">
-          <Button small icon="plus" disabled={lines.length >= MAX_LINES} onClick={() => { setError(null); setLines((ls) => addLine(ls, tx.amountCents)); }}>Regel</Button>
-          <span class="muted small">Totaal <Amount cents={Math.abs(tx.amountCents)} /></span>
-        </div>
+              </label>
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          class="sline-add"
+          disabled={lines.length >= MAX_LINES}
+          onClick={() => { setError(null); setLines((ls) => addLine(ls, tx.amountCents)); }}
+        >
+          <span class="add-ico" aria-hidden="true"><Icon name="plus" size={20} strokeWidth={2} /></span>Deel toevoegen
+        </button>
+      </section>
+      <p class="list-foot">
+        Tik op een categorie om die te wijzigen. {sign < 0
+          ? 'Bedragen zijn afschrijvingen; typ een minteken voor een deel dat terugkomt.'
+          : 'Bedragen zijn bijschrijvingen; typ een minteken voor een deel dat afgaat.'} Rekenen mag: 30-4,95.
+      </p>
 
-        {amountNote && <Notice tone="warning">{amountNote}</Notice>}
-        {check.warning && check.problem === null && <Notice tone="warning">{check.warning}</Notice>}
+      {/* generated sentences may name amounts ("… van € 74,80 naar € 80,00"): AmtText gives each class "amt" */}
+      {amountNote && <div class="split-note"><Notice tone="warning"><AmtText text={amountNote} /></Notice></div>}
+      {error ? (
+        <p class="field-error split-error" role="alert"><AmtText text={error} /></p>
+      ) : dirty && check.problem && balanced ? (
+        <p class="list-foot split-hint"><AmtText text={check.problem} /></p>
+      ) : check.warning && check.problem === null ? (
+        <p class="list-foot split-hint"><AmtText text={check.warning} /></p>
+      ) : null}
 
-        <div class="split-options">
-          <Toggle
+      <section class="card list split-remember">
+        <label class={cx('lrow', !canRemember && 'is-disabled')}>
+          <span class="tile tile-neutral lrow-tile" aria-hidden="true"><Icon name="rules" size={18} /></span>
+          <span class="lrow-text">
+            <span class="lrow-title">Onthoud deze verdeling</span>
+            <span class="lrow-sub">voor {payee}</span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            class="switch"
+            aria-label={`Onthoud deze verdeling voor ${payee}`}
             checked={remember && canRemember}
-            onChange={setRemember}
             disabled={!canRemember}
-            label={`Onthoud deze verdeling voor ${payee}`}
-            hint={canRemember
-              ? `Nieuwe transacties van ${payee} worden in dezelfde verhouding verdeeld (${formatCents(Math.abs(tx.amountCents))} = 100%)`
-              : check.rememberProblem ?? undefined}
+            onChange={(e) => setRemember((e.currentTarget as HTMLInputElement).checked)}
           />
-        </div>
+        </label>
+      </section>
+      <p class="list-foot">
+        {canRemember
+          ? <>Maakt een regel: volgende betalingen aan {payee} worden dan vanzelf verdeeld (<span class="amt">{shares.join(' · ')}%</span>).</>
+          : check.rememberProblem}
+      </p>
 
-        {tx.isSplit && (
-          <div class="split-remove-all">
-            <Button variant="ghost" icon="trash" busy={busy === 'remove'} disabled={busy === 'save'} onClick={() => void put({ lines: [] }, 'remove')}>
-              Splitsing opheffen
-            </Button>
-            <small class="hint">De transactie wordt weer één regel, zonder categorie.</small>
-          </div>
-        )}
-      </div>
-    </Sheet>
+      {tx.isSplit && (
+        <>
+          <Button variant="destructive" block class="split-unsplit" busy={busy === 'remove'} disabled={busy === 'save'} onClick={() => void put({ lines: [] }, 'remove')}>
+            Splitsing opheffen
+          </Button>
+          <p class="sh-caption">De transactie wordt weer één geheel, zonder categorie.</p>
+        </>
+      )}
+    </div>
   );
 }

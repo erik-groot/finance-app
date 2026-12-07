@@ -150,6 +150,32 @@ test('payeeReport: grouped by payee with fallbacks, refunds netted, income ignor
   assert.deepEqual(payeeReport(db, '2026-11-01', '2026-11-30', 2).rows.map((x) => x.payee), ['J. Jansen', 'jumbo']);
 });
 
+test('payeeReport: a category labels a payee only when it covers at least half of the money paid', () => {
+  const db = testDb();
+  const acc = addAccount(db, { iban: CHECKING_IBAN });
+  const internet = addCategory(db, 'Internet');
+  const fees = addCategory(db, 'Bankkosten');
+  const withPayee = (id: number, payee: string) => run(db, 'UPDATE transactions SET payee = ? WHERE id = ?', payee, id);
+  // A bank: a few small categorised payments and one large uncategorised one (a loan repayment).
+  withPayee(addTx(db, { accountId: acc, date: '2026-10-01', cents: -4_500, categoryId: internet }), 'Bank');
+  withPayee(addTx(db, { accountId: acc, date: '2026-10-02', cents: -400, categoryId: fees }), 'Bank');
+  withPayee(addTx(db, { accountId: acc, date: '2026-10-15', cents: -9_600_000, description: 'AFL0001' }), 'Bank');
+  // Mixed categories without a majority: no label either.
+  withPayee(addTx(db, { accountId: acc, date: '2026-10-03', cents: -3_000, categoryId: internet }), 'Warenhuis');
+  withPayee(addTx(db, { accountId: acc, date: '2026-10-04', cents: -3_000, categoryId: fees }), 'Warenhuis');
+  withPayee(addTx(db, { accountId: acc, date: '2026-10-05', cents: -3_100 }), 'Warenhuis');
+  // Exactly half is enough; a refund lowers the total but not what was paid out.
+  withPayee(addTx(db, { accountId: acc, date: '2026-10-06', cents: -2_000, categoryId: internet }), 'Provider');
+  withPayee(addTx(db, { accountId: acc, date: '2026-10-07', cents: -2_000 }), 'Provider');
+  withPayee(addTx(db, { accountId: acc, date: '2026-10-08', cents: 500 }), 'Provider');
+
+  assert.deepEqual(payeeReport(db, '2026-10-01', '2026-10-31', 10).rows, [
+    { payee: 'Bank', cents: 9_604_900, count: 3, categoryName: null },
+    { payee: 'Warenhuis', cents: 9_100, count: 3, categoryName: null },
+    { payee: 'Provider', cents: 3_500, count: 2, categoryName: 'Internet' },
+  ]);
+});
+
 test('recurringReport: monthly total is the sum of recurring costs only', () => {
   const db = testDb();
   const acc = addAccount(db, { iban: CHECKING_IBAN });
@@ -208,8 +234,9 @@ test('dashboard: shape, net worth, months, spending and recent transactions', ()
   const { db, checking, savings, card, inv, rent } = dashboardFixture();
   const d = dashboard(db, TODAY, { enableBankingConfigured: true });
 
+  // 'pace' was added for the Overzicht pace chart (Grafiet & Papier redesign); its content is tested in dashboard-pace.test.ts.
   assert.deepEqual(Object.keys(d).sort(), [
-    'accounts', 'alerts', 'asOf', 'currentMonth', 'lastMonths', 'netWorth', 'netWorthSeries', 'recentTransactions', 'spendingByCategory', 'uncategorizedCount',
+    'accounts', 'alerts', 'asOf', 'currentMonth', 'lastMonths', 'netWorth', 'netWorthSeries', 'pace', 'recentTransactions', 'spendingByCategory', 'uncategorizedCount',
   ]);
   assert.equal(d.asOf, TODAY);
 
@@ -333,7 +360,8 @@ test('dashboard on an empty database: zeros, a one-point series and the welcome 
   const db = testDb();
   const d = dashboard(db, TODAY, loadConfig({ DATA_DIR: '/nonexistent-finance-test' }));
   assert.equal(d.netWorthSeries.length, 1);
-  assert.deepEqual(d.netWorth, { totalCents: 0, assetsCents: 0, liabilitiesCents: 0, change30dCents: 0, changeYtdCents: 0, byType: [] });
+  // firstDataDate was added for the Overzicht verdict sentence (Grafiet & Papier redesign).
+  assert.deepEqual(d.netWorth, { totalCents: 0, assetsCents: 0, liabilitiesCents: 0, change30dCents: 0, changeYtdCents: 0, byType: [], firstDataDate: null });
   assert.deepEqual(d.currentMonth, { month: '2026-12', incomeCents: 0, expenseCents: 0, netCents: 0, savingsRate: null, expenseVsAvgPct: null });
   assert.equal(d.lastMonths.length, 7);
   assert.equal(d.lastMonths[0].month, '2026-06');
@@ -344,6 +372,44 @@ test('dashboard on an empty database: zeros, a one-point series and the welcome 
   assert.doesNotMatch(d.alerts[0].message, /Koppel/); // Enable Banking not configured: only the import route
 
   assert.match(dashboard(db, TODAY, { enableBankingConfigured: true }).alerts[0].message, /Koppel/);
+});
+
+test('dashboard: the start of tracking a portfolio is not growth (first snapshot on 1 January)', () => {
+  const db = testDb();
+  const checking = addAccount(db, { name: 'Betaal', iban: CHECKING_IBAN });
+  const inv = addAccount(db, { name: 'Beleggen', type: 'investment', portfolioNumber: '987' });
+  addSnapshot(db, checking, '2025-06-01', 1_000_000, 'bank');
+  addTx(db, { accountId: checking, date: '2026-03-10', cents: -40_000 });
+  addTx(db, { accountId: checking, date: '2026-11-20', cents: -10_000 });
+  // Monthly values entered from 1 January on; the portfolio existed before, it just was not tracked.
+  addSnapshot(db, inv, '2026-01-01', 2_894_090, 'manual');
+  addSnapshot(db, inv, '2026-11-01', 3_401_530, 'manual');
+  addSnapshot(db, inv, '2026-12-01', 3_387_270, 'manual');
+
+  const d = dashboard(db, '2026-12-07');
+  assert.equal(d.netWorth.totalCents, 950_000 + 3_387_270);
+  // Year to date: -50 000 on the account plus the portfolio's change since its first snapshot, not its whole value.
+  assert.equal(d.netWorth.changeYtdCents, -50_000 + (3_387_270 - 2_894_090));
+  // 30 days: 7 November → today.
+  assert.equal(d.netWorth.change30dCents, -10_000 + (3_387_270 - 3_401_530));
+  assert.equal(d.netWorth.firstDataDate, '2025-06-01');
+  // No cliff in the series at the first snapshot.
+  const at = (date: string) => d.netWorthSeries.find((p) => p.date === date)!;
+  assert.equal(at('2026-01-01').totalCents - at('2025-12-31').totalCents, 0);
+  assert.equal(at('2025-12-31').byType.investment, 2_894_090);
+});
+
+test('dashboard: an account added within the last 30 days does not inflate the 30-day or year-to-date change', () => {
+  const db = testDb();
+  const checking = addAccount(db, { name: 'Betaal', iban: CHECKING_IBAN });
+  const inv = addAccount(db, { name: 'Beleggen', type: 'investment', portfolioNumber: '987' });
+  addSnapshot(db, checking, '2025-03-01', 500_000, 'bank');
+  addTx(db, { accountId: checking, date: '2026-11-28', cents: -5_000 });
+  addSnapshot(db, inv, '2026-11-25', 2_000_000, 'manual');
+  const d = dashboard(db, '2026-12-07');
+  assert.equal(d.netWorth.totalCents, 495_000 + 2_000_000);
+  assert.equal(d.netWorth.change30dCents, -5_000);
+  assert.equal(d.netWorth.changeYtdCents, -5_000);
 });
 
 test('dashboard: series starts at the first data point when that is less than a year ago', () => {

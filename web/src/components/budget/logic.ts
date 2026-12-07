@@ -1,11 +1,12 @@
 // Pure helpers for the budget screen (no DOM, no signals), so they are unit testable in Node.
 // Rules live in docs/BUDGET.md; the server computes the numbers, this file only shapes them for the UI.
 import type {
-  AutoAssignStrategy, BudgetCategoryRow, BudgetGroupRow, BudgetMonthResponse, EnvelopeState, TargetInput,
+  AutoAssignStrategy, BudgetCategoryRow, BudgetGroupRow, BudgetMonthResponse, EnvelopeState, Target, TargetInput,
 } from '../../../../shared/types.ts';
-import { addMonths, isValidDate, isValidMonth, monthOf } from '../../../../shared/dates.ts';
+import { addMonths, isValidDate, isValidMonth, lastDayOfMonth, monthOf } from '../../../../shared/dates.ts';
 import { formatCents } from '../../../../shared/money.ts';
-import { fmtMonth, fmtMonthShort, MONTHS_LONG, WEEKDAYS_LONG } from '../../lib/format.ts';
+import { fmtMonth, fmtMonthShort, MONTHS_LONG, MONTHS_SHORT, WEEKDAYS_LONG } from '../../lib/format.ts';
+import { splitEmoji } from '../../lib/colors.ts';
 import { buildHash, intQuery } from '../../lib/route.ts';
 
 // ---------- route ----------
@@ -202,46 +203,308 @@ export function targetMet(row: Pick<BudgetCategoryRow, 'progress'>): boolean {
   return !!p && !p.snoozed && !p.expired && p.underfundedCents <= 0 && (p.requiredCents > 0 || p.pct >= 1);
 }
 
-export interface ProgressParts { spent: number; left: number; over: number; tone: 'pos' | 'warn' | 'neg' | 'none' }
+/**
+ * Budget bar geometry (DESIGN.md §6, Grafiet & Papier): fractions of the bar that add up to 1.
+ * - spent: light part (money of the month already spent), avail: dark part (matches the Beschikbaar number),
+ * - over: brick end segment (spent beyond the money that was there),
+ * - need: hatched amber segment for what an active target still misses this month,
+ * - pace: position of the pace tick (0..1) or null.
+ */
+export interface ProgressParts { spent: number; avail: number; over: number; need: number; pace: number | null }
+
+type BarRow = Pick<BudgetCategoryRow, 'carryCents' | 'assignedCents' | 'activityCents' | 'availableCents' | 'target' | 'progress'>;
+
+/** The target counts this month (not snoozed, not an expired one-off). */
+export function activeProgress(row: Pick<BudgetCategoryRow, 'target' | 'progress'>): BudgetCategoryRow['progress'] {
+  const p = row.progress;
+  return row.target && p && !p.snoozed && !p.expired ? p : null;
+}
+
+/** Spent this month (outflows only; a refund does not count as negative spending). */
+export function spentCents(row: Pick<BudgetCategoryRow, 'activityCents'>): number {
+  return Math.max(0, -row.activityCents);
+}
+
+/** "Betaald": everything that was there is spent and nothing is missing (paid fixed costs). No bar, a ✓ meta line. */
+export function isPaid(row: BarRow): boolean {
+  const p = activeProgress(row);
+  return row.availableCents === 0 && spentCents(row) > 0 && !(p && p.underfundedCents > 0);
+}
 
 /**
- * Progress bar geometry (fractions of the bar), after YNAB's progress bars: light = spent, dark = still
- * available, red = spent beyond the money that was there. With a monthly/weekly need the bar spans the
- * month's need (set aside: carry + need, like YNAB's two sections); yearly/custom and balance targets show
- * the funded share of the whole target. A snoozed target spans the money of the month.
- * Returns null when there is nothing to draw: like YNAB, only categories with a target get a bar (the pill
- * and the hint already tell the state of the others).
+ * Bar for a budget row, for every category (not only those with a target, as before):
+ * the bar is as wide as the money of the month (spent + available) plus what a target still misses.
+ * Overspent: the covered part light, the overrun brick (the bar then spans everything spent).
+ * No bar (null) for paid rows (✓ betaald) and for rows with nothing assigned, nothing spent and nothing missing.
+ * `dayFraction` (share of the month passed, null outside the current month) places the pace tick, only on
+ * rows with spending and no active target; it sits at that share of the money of the month.
  */
-export function progressParts(row: Pick<BudgetCategoryRow, 'carryCents' | 'assignedCents' | 'activityCents' | 'availableCents' | 'state' | 'target' | 'progress'>): ProgressParts | null {
-  const t = row.target;
-  const p = row.progress;
-  if (!t || !p) return null;
-  const S = Math.max(0, -row.activityCents);
-  const F = Math.max(0, row.carryCents + row.assignedCents);
-  const active = !p.snoozed;
-  const tone: ProgressParts['tone'] = row.state === 'overspent' ? 'neg' : row.state === 'underfunded' ? 'warn' : row.state === 'funded' ? 'pos' : 'none';
+export function progressParts(row: BarRow, dayFraction: number | null = null): ProgressParts | null {
+  const S = spentCents(row);
+  const A = row.availableCents;
+  const p = activeProgress(row);
+  const need = p ? Math.max(0, p.underfundedCents) : 0;
   const clamp = (x: number) => (Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0);
+  const paceAt = (money: number, total: number) =>
+    dayFraction !== null && S > 0 && !p && money > 0 && total > 0 ? clamp((clamp(dayFraction) * money) / total) : null;
 
-  let scale = 0;
-  if (active && t.type === 'need' && (t.cadence === 'monthly' || t.cadence === 'weekly' || t.cadence === null)) {
-    const N = Math.max(0, p.requiredCents);
-    scale = t.behavior === 'refill' ? N : Math.max(0, row.carryCents) + N;
-  } else if (active) {
-    // Yearly / custom / balance: the funded share of the whole target; spending does not reduce progress.
-    if (row.availableCents < 0) {
-      const total = Math.max(S, 1);
-      return { spent: clamp(F / total), left: 0, over: clamp((S - F) / total), tone: 'neg' };
-    }
-    return { spent: 0, left: clamp(p.pct), over: 0, tone };
+  if (A < 0) {
+    const covered = Math.max(0, S + A);
+    const total = covered - A;
+    return { spent: clamp(covered / total), avail: 0, over: clamp(-A / total), need: 0, pace: paceAt(covered, total) };
   }
-  const total = Math.max(scale, F, S);
-  if (total <= 0) return active ? { spent: 0, left: 0, over: 0, tone: 'none' } : null;
-  return {
-    spent: clamp(Math.min(S, F) / total),
-    left: clamp(Math.max(0, F - S) / total),
-    over: clamp(Math.max(0, S - F) / total),
-    tone,
-  };
+  if (isPaid(row)) return null;
+  if (row.assignedCents === 0 && S === 0 && need === 0) return null;
+  const total = S + A + need;
+  if (total <= 0) return null;
+  return { spent: clamp(S / total), avail: clamp(A / total), over: 0, need: clamp(need / total), pace: paceAt(S + A, total) };
+}
+
+/** Share of the month that has passed on `today` (1..days), or null when `month` is not today's month. */
+export function monthDayFraction(month: string, today: string): number | null {
+  if (monthOf(today) !== month) return null;
+  const days = Number(lastDayOfMonth(month).slice(8, 10));
+  return Math.max(0, Math.min(1, Number(today.slice(8, 10)) / days));
+}
+
+/** '31 jan' (with the year when it is more than half a year after `month`). */
+export function shortDue(date: string, month: string): string {
+  const s = `${Number(date.slice(8, 10))} ${MONTHS_SHORT[Number(date.slice(5, 7)) - 1] ?? ''}`;
+  const diff = (Number(date.slice(0, 4)) - Number(month.slice(0, 4))) * 12 + Number(date.slice(5, 7)) - Number(month.slice(5, 7));
+  return diff > 6 || diff < -6 ? `${s} ${date.slice(0, 4)}` : s;
+}
+
+/** Same rule as the server: a monthly target without a day is due "deze maand", not on a date. */
+export function isDatedTarget(t: Target): boolean {
+  if (t.type === 'balance') return t.dueDate !== null;
+  return (t.cadence ?? 'monthly') !== 'monthly' || t.day !== null;
+}
+
+// ---------- data-generated copy (meta lines, verdicts) ----------
+
+/** A piece of a generated sentence: plain text or an amount (rendered as <span class="amt">, <b> when strong). */
+export type Seg = string | { cents: number; sign?: boolean; strong?: boolean; compact?: boolean };
+
+export type MetaKind = 'over' | 'need' | 'snoozed' | 'expired' | 'paid' | 'received' | 'spent' | 'reached' | 'ready' | 'ontrack' | 'target' | 'assigned' | 'carry';
+
+export interface RowMeta {
+  /** What the line says; the desktop table leaves out kinds its number columns already show (spent, assigned, …). */
+  kind: MetaKind;
+  tone: 'ok' | 'warn' | 'neg' | null;
+  icon: 'check' | 'ring' | null;
+  segs: Seg[];
+  /** Overspent: end with a "Dekken" action (only when the month can be edited). */
+  cover: boolean;
+}
+
+const monthWord = (month: string) => MONTHS_LONG[Number(month.slice(5, 7)) - 1] ?? '';
+
+/**
+ * The meta line under a budget row (DESIGN.md §6): "€ 312,35 van € 450,00 uitgegeven", "✓ betaald",
+ * "€ 45 per maand · op schema", "✓ Doel bereikt", "+€ 200,00 toegewezen in november",
+ * "Nog € 38,00 nodig vóór 31 jan", "€ 26,20 te veel uitgegeven · Dekken". Null for an empty row.
+ */
+export function rowMeta(row: BudgetCategoryRow, ctx: { month: string; editable: boolean }): RowMeta | null {
+  const S = spentCents(row);
+  const A = row.availableCents;
+  const t = row.target;
+  const p = activeProgress(row);
+  const plain = (kind: MetaKind, segs: Seg[]): RowMeta => ({ kind, tone: null, icon: null, segs, cover: false });
+  if (A < 0) return { kind: 'over', tone: 'neg', icon: null, segs: [{ cents: -A }, ' te veel uitgegeven'], cover: ctx.editable };
+  if (t && p && p.underfundedCents > 0) {
+    const when = p.dueDate && isDatedTarget(t) ? ` vóór ${shortDue(p.dueDate, ctx.month)}` : ' deze maand';
+    return { kind: 'need', tone: 'warn', icon: null, segs: ['Nog ', { cents: p.underfundedCents }, ` nodig${when}`], cover: false };
+  }
+  if (row.progress?.snoozed) return plain('snoozed', ['Doel deze maand overgeslagen']);
+  if (t && row.progress?.expired) return plain('expired', [row.progress.dueDate ? `Einddatum ${shortDue(row.progress.dueDate, ctx.month)} verstreken` : 'Einddatum verstreken']);
+  if (isPaid(row)) return { kind: 'paid', tone: 'ok', icon: 'check', segs: ['betaald'], cover: false };
+  if (row.activityCents > 0) return plain('received', [{ cents: row.activityCents, sign: true }, ' ontvangen']);
+  if (S > 0) return plain('spent', [{ cents: S }, ' van ', { cents: S + A }, ' uitgegeven']);
+  if (t && p) {
+    const reached = t.type === 'balance' || ((t.cadence === 'yearly' || t.cadence === 'custom') && (p.overallLeftCents ?? 0) <= 0);
+    if (targetMet(row) && reached && A > 0) return { kind: 'reached', tone: 'ok', icon: 'check', segs: ['Doel bereikt'], cover: false };
+    if (targetMet(row) && t.type === 'need' && (t.cadence ?? 'monthly') === 'monthly' && t.day !== null && p.dueDate && A > 0) {
+      return plain('ready', [`Klaar voor de afschrijving op ${shortDue(p.dueDate, ctx.month)}`]);
+    }
+    if (targetMet(row)) return plain('ontrack', [`${p.label || describeTarget(t)} · op schema`]);
+    if (p.overallLeftCents !== null && p.overallLeftCents > 0) return plain('target', ['Nog ', { cents: p.overallLeftCents }, ' tot je doel']);
+    return plain('target', [p.label || describeTarget(t)]);
+  }
+  if (row.assignedCents !== 0 && row.carryCents > 0) return plain('assigned', [{ cents: row.assignedCents, sign: true }, ` toegewezen in ${monthWord(ctx.month)}`]);
+  if (row.assignedCents > 0) return plain('spent', [{ cents: 0 }, ' van ', { cents: A }, ' uitgegeven']);
+  if (A > 0) return plain('carry', [{ cents: A }, ` over van ${monthWord(addMonths(ctx.month, -1))}`]);
+  return null;
+}
+
+const AMOUNT_IN_TEXT = /[+−-]?€\s?-?\d[\d.]*(?:,\d\d)?/g;
+
+/**
+ * Splits text that may contain euro amounts ("€ 45 per maand", "Gemiddeld € 818,57 per maand") into plain and
+ * amount pieces, so every amount can carry class "amt" (privacy blur). Concatenated, the pieces are the input.
+ */
+export function splitAmounts(text: string): Array<{ text: string; amt: boolean }> {
+  const out: Array<{ text: string; amt: boolean }> = [];
+  let last = 0;
+  for (const m of text.matchAll(AMOUNT_IN_TEXT)) {
+    const at = m.index ?? 0;
+    if (at > last) out.push({ text: text.slice(last, at), amt: false });
+    out.push({ text: m[0], amt: true });
+    last = at + m[0].length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last), amt: false });
+  return out;
+}
+
+/** Plain text of generated segments (aria labels, tests). */
+export function segText(segs: Seg[]): string {
+  return segs.map((s) => (typeof s === 'string' ? s : formatCents(s.cents, { sign: s.sign, compact: s.compact }))).join('');
+}
+
+/** "A", "A en B", "A, B en 3 andere categorieën" (names exactly as stored). */
+export function nameList(names: string[], max = 2): string {
+  if (names.length <= 1) return names[0] ?? '';
+  if (names.length <= max) return `${names.slice(0, -1).join(', ')} en ${names[names.length - 1]}`;
+  const rest = names.length - max;
+  return `${names.slice(0, max).join(', ')} en ${rest} ${rest === 1 ? 'andere categorie' : 'andere categorieën'}`;
+}
+
+/**
+ * A category name inside a sentence (slab verdict, banner): the stored name without its leading emoji, the way the
+ * rows show it next to their tile (budget.html: "Kerst en Gemeentelijke belastingen missen nog …"). Otherwise untouched.
+ */
+export function nameLabel(name: string): string {
+  return splitEmoji(name).label;
+}
+
+/** Visible categories that still need money (target shortfall or overspending), most needed first. */
+export function needRows(groups: BudgetGroupRow[]): BudgetCategoryRow[] {
+  return flatRows(groups).filter((r) => categoryNeed(r) > 0).sort((a, b) => categoryNeed(b) - categoryNeed(a));
+}
+
+/** What the "Nog nodig" auto-assign capsule assigns: the need, as far as Klaar om toe te wijzen reaches. */
+export function autoNeedCents(m: Pick<BudgetMonthResponse, 'readyToAssignCents' | 'underfundedTotalCents'>): number {
+  return m.readyToAssignCents > 0 ? Math.max(0, Math.min(m.readyToAssignCents, m.underfundedTotalCents)) : 0;
+}
+
+/**
+ * What the visible categories still need, split the way the screen names it: "Nog nodig" is a target shortfall of a
+ * category that is not overspent (the Nog nodig segment and its badge), "Overbesteed" is spending beyond what was
+ * there (the Overbesteed segment and the banner). The engine's need (docs/BUDGET.md §6) and the "Nog nodig"
+ * auto-assign cover both; `totalCents` is that sum.
+ */
+export interface NeedSplit {
+  /** Not overspent and missing money for a target, most needed first. */
+  shortRows: BudgetCategoryRow[];
+  shortCents: number;
+  /** Overspent, most overspent first. */
+  overRows: BudgetCategoryRow[];
+  /** Their overspending (what the banner says). */
+  overCents: number;
+  /** What the targets of those overspent categories miss on top of that (usually nothing). */
+  overTargetCents: number;
+  /** shortCents + overCents + overTargetCents = Σ need. */
+  totalCents: number;
+}
+
+export function needSplit(groups: BudgetGroupRow[]): NeedSplit {
+  const rows = flatRows(groups);
+  const shortRows = rows.filter((r) => matchesView(r, 'underfunded')).sort((a, b) => categoryNeed(b) - categoryNeed(a));
+  const overRows = rows.filter((r) => r.availableCents < 0).sort((a, b) => a.availableCents - b.availableCents);
+  const shortCents = shortRows.reduce((s, r) => s + categoryNeed(r), 0);
+  const overCents = overRows.reduce((s, r) => s - r.availableCents, 0);
+  const overTargetCents = overRows.reduce((s, r) => s + categoryNeed(r), 0) - overCents;
+  return { shortRows, shortCents, overRows, overCents, overTargetCents, totalCents: shortCents + overCents + overTargetCents };
+}
+
+/**
+ * What the slab's auto-assign capsule is called. It always runs the "Nog nodig" strategy (targets and overspending);
+ * with nothing but overspending to fill, it says what it then does: "Dekken".
+ */
+export function autoNeedKind(split: Pick<NeedSplit, 'shortCents' | 'overCents' | 'overTargetCents'>): 'need' | 'cover' {
+  return split.overCents > 0 && split.shortCents === 0 && split.overTargetCents === 0 ? 'cover' : 'need';
+}
+
+export interface RtaVerdict { state: RtaState; label: string; segs: Seg[] }
+
+/**
+ * The slab's label and verdict sentence (DESIGN.md §8 Budget), from data:
+ * "Kerst en Gemeentelijke belastingen missen nog € 88,00. Daarna blijft er € 224,40 vrij."
+ * "missen nog" is only said of target shortfalls and names the categories the Nog nodig segment counts. Overspending
+ * is called overspending, by its amount (the banner right under the slab names who): "Er is € 26,20 overbesteed. Na
+ * het dekken blijft er € 286,20 vrij.", and next to a shortfall "…missen nog € 88,00, en er is € 26,20 overbesteed.
+ * Daarna blijft er € 198,20 vrij.". What stays free is always Klaar om toe te wijzen minus everything the auto-assign
+ * capsule would fill.
+ */
+export function rtaVerdict(m: Pick<BudgetMonthResponse, 'readyToAssignCents' | 'underfundedTotalCents' | 'groups'>): RtaVerdict {
+  const rta = m.readyToAssignCents;
+  const state = rtaState(rta);
+  if (state === 'negative') {
+    return { state, label: 'Te veel toegewezen', segs: ['Je hebt ', { cents: -rta, strong: true }, ' meer toegewezen dan je hebt. Haal het terug uit een categorie met ruimte.'] };
+  }
+  const label = state === 'zero' ? 'Alles toegewezen' : 'Klaar om toe te wijzen';
+  const split = needSplit(m.groups);
+  const total = split.totalCents;
+  const nShort = split.shortRows.length;
+  const nOver = split.overRows.length;
+  if (nShort === 0 && nOver === 0) {
+    return { state, label, segs: [state === 'zero' ? 'Elke euro heeft een taak.' : 'Elke categorie heeft wat ze nodig heeft. Geef dit geld een taak.'] };
+  }
+  // The overspent part: its overspending, or (when the targets of those categories miss money too) all they need.
+  const pureOver = split.overTargetCents === 0;
+  const overAmount: Seg = { cents: split.overCents + split.overTargetCents, strong: true };
+  const segs: Seg[] = [];
+  if (nShort > 0) {
+    segs.push(nameList(split.shortRows.map((r) => nameLabel(r.name))), nShort === 1 ? ' mist nog ' : ' missen nog ', { cents: split.shortCents, strong: true });
+    if (nOver > 0) segs.push(...(pureOver ? [', en er is ', overAmount, ' overbesteed'] : [', en wat overbesteed is heeft ', overAmount, ' nodig']));
+  } else {
+    segs.push(pureOver ? 'Er is ' : 'Wat overbesteed is heeft ', overAmount, pureOver ? ' overbesteed' : ' nodig');
+  }
+  const onlyCover = nShort === 0 && pureOver;
+  if (state === 'zero') segs.push(onlyCover ? '. Dek het uit een categorie met ruimte.' : '. Verplaats geld uit een categorie met ruimte.');
+  else if (rta >= total) segs.push(onlyCover ? '. Na het dekken blijft er ' : '. Daarna blijft er ', { cents: rta - total, strong: true }, ' vrij.');
+  else segs.push('. Dat is ', { cents: total - rta, strong: true }, ' meer dan er klaarstaat.');
+  return { state, label, segs };
+}
+
+/** "Nog 12 dagen" / "Laatste dag" / "Afgesloten maand" / "Vooruit plannen" (+ age of money). */
+export function monthSubtitle(m: Pick<BudgetMonthResponse, 'month' | 'currentMonth' | 'ageOfMoneyDays'>, today: string): string {
+  let when: string;
+  if (m.month < m.currentMonth) when = 'Afgesloten maand';
+  else if (m.month > m.currentMonth) when = 'Vooruit plannen';
+  else {
+    const left = Number(lastDayOfMonth(m.month).slice(8, 10)) - Number(today.slice(8, 10));
+    when = left <= 0 ? 'Laatste dag' : left === 1 ? 'Nog 1 dag' : `Nog ${left} dagen`;
+  }
+  return m.ageOfMoneyDays !== null ? `${when} · Leeftijd van je geld ${m.ageOfMoneyDays} ${m.ageOfMoneyDays === 1 ? 'dag' : 'dagen'}` : when;
+}
+
+/** "December" (month name with a capital, as a large title). */
+export function monthTitle(month: string): string {
+  const w = monthWord(month);
+  return w.charAt(0).toUpperCase() + w.slice(1);
+}
+
+/** Short summary for a collapsed group header (desktop): "1 overbesteed", "2 nog nodig", "4 van 6 betaald". */
+export function groupSummary(rows: BudgetCategoryRow[]): string | null {
+  const over = rows.filter((r) => r.availableCents < 0).length;
+  if (over > 0) return `${over} overbesteed`;
+  const need = rows.filter((r) => categoryNeed(r) > 0).length;
+  if (need > 0) return `${need} nog nodig`;
+  const paid = rows.filter(isPaid).length;
+  if (paid > 0) return `${paid} van ${rows.length} betaald`;
+  return rows.length > 0 ? (rows.length === 1 ? '1 categorie' : `${rows.length} categorieën`) : null;
+}
+
+/**
+ * Suggested sources to cover an overspent category (Dekken): the categories with the most room (Beschikbaar > 0),
+ * most room first, with Beschikbaar after the move. The first is the preselected one ("Meeste ruimte over").
+ */
+export function coverSources(groups: BudgetGroupRow[], anchorId: number | null, amountCents: number, max = 2): Array<{ row: BudgetCategoryRow; afterCents: number }> {
+  return flatRows(groups)
+    .filter((r) => r.id !== anchorId && r.availableCents > 0)
+    .sort((a, b) => b.availableCents - a.availableCents || a.id - b.id)
+    .slice(0, max)
+    .map((row) => ({ row, afterCents: row.availableCents - amountCents }));
 }
 
 // ---------- views ----------
@@ -249,7 +512,8 @@ export function progressParts(row: Pick<BudgetCategoryRow, 'carryCents' | 'assig
 export function matchesView(row: BudgetCategoryRow, view: BudgetView): boolean {
   switch (view) {
     case 'all': return true;
-    case 'underfunded': return categoryNeed(row) > 0;
+    // Target shortfalls only: overspent categories have their own segment (Alles · Nog nodig · Overbesteed).
+    case 'underfunded': return row.availableCents >= 0 && categoryNeed(row) > 0;
     case 'overspent': return row.availableCents < 0;
     case 'available': return row.availableCents > 0;
     case 'overfunded': return (row.progress?.overfundedCents ?? 0) > 0;
@@ -584,6 +848,60 @@ export function neighbourMonth(months: string[], month: string, dir: -1 | 1): st
   const next = addMonths(month, dir);
   if (next < months[0] || next > months[months.length - 1]) return null;
   return next;
+}
+
+// ---------- desktop keyboard shortcuts (↑/↓, Enter, Esc, ⌘Z / ⌘⇧Z) ----------
+
+/**
+ * Layers that own the keyboard while they are open: modal sheets (<dialog>) and the portalled glass menus
+ * (ToolbarMenu and the period menus are a div[role=menu], not a dialog, with their own ↑/↓/Esc/Enter).
+ */
+export const KEY_OVERLAY_SELECTOR = 'dialog[open], .glass-menu, [role="menu"]';
+
+/** Controls that act on Enter themselves (buttons, links, menu items, options, …). */
+export const KEY_CONTROL_SELECTOR = 'button, a[href], summary, [role="button"], [role="menuitem"], [role="menuitemradio"], [role="option"], [role="radio"], [role="tab"], [role="switch"]';
+
+/**
+ * Where the focus is for the shortcuts: in a text field ('typing'), on the name button of the selected table row
+ * ('row': Enter edits its Toegewezen), on another control that acts on Enter itself ('control'), or nowhere special.
+ */
+export type KeyFocus = 'typing' | 'row' | 'control' | 'free';
+
+/** The part of an Element the shortcuts look at (structural, so it can be tested without a DOM). */
+export interface KeyTarget { tagName?: string; isContentEditable?: boolean; closest?: (selector: string) => unknown }
+
+export function keyFocus(t: KeyTarget | null | undefined, selectedId: number | null): KeyFocus {
+  if (!t) return 'free';
+  const tag = (t.tagName ?? '').toUpperCase();
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable) return 'typing';
+  if (typeof t.closest !== 'function') return 'free';
+  if (selectedId !== null && t.closest(`#bt-${selectedId} .trw-name`)) return 'row';
+  return t.closest(KEY_CONTROL_SELECTOR) ? 'control' : 'free';
+}
+
+export type BudgetKeyAction = 'undo' | 'redo' | 'next' | 'prev' | 'edit' | 'close';
+
+/**
+ * What a keydown does on the desktop budget, or null to leave the key alone (the handler sits on window, so every
+ * key of the page passes here last). It steps aside when another handler took the key (defaultPrevented), while a
+ * sheet or a glass menu is open, while typing, and for Enter on a focused control: that key activates the control.
+ */
+export function budgetKeyAction(
+  e: { key: string; metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean; shiftKey?: boolean; defaultPrevented?: boolean },
+  ctx: { overlay: boolean; focus: KeyFocus; selected: boolean; editable: boolean; rows: number },
+): BudgetKeyAction | null {
+  if (e.defaultPrevented || ctx.overlay) return null;
+  const typing = ctx.focus === 'typing';
+  const mod = !!(e.metaKey || e.ctrlKey);
+  if (mod && (e.key === 'z' || e.key === 'Z' || e.key === 'y')) {
+    if (typing || !ctx.editable) return null;
+    return e.key === 'y' || e.shiftKey ? 'redo' : 'undo';
+  }
+  if (typing || mod || e.altKey) return null;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') return ctx.rows > 0 ? (e.key === 'ArrowDown' ? 'next' : 'prev') : null;
+  if (e.key === 'Enter') return ctx.selected && ctx.editable && ctx.focus !== 'control' ? 'edit' : null;
+  if (e.key === 'Escape') return ctx.selected ? 'close' : null;
+  return null;
 }
 
 // ---------- undo ----------

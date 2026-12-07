@@ -1,0 +1,90 @@
+/* ---------- split transactions (docs/SPLITS.md; DESIGN §6 Transaction row, §8 Transacties; mockup splitsen.html) ----------
+   Split parts are "delen". No coloured dots anywhere: parts show their category tile, the editor one muted allocation bar. */
+
+/* Allocation bar: one segment per part, muted category fills, same order as the parts; hatched amber = still to divide */
+.alloc { display: flex; gap: 2px; height: 10px; }
+.alloc > i { display: block; min-width: 4px; border-radius: 3px; background: var(--cat-fill-l, var(--bar-spent)); }
+.alloc > i:first-child { border-radius: 5px 3px 3px 5px; }
+.alloc > i:last-child { border-radius: 3px 5px 5px 3px; }
+.alloc > i:only-child { border-radius: 5px; }
+@media (prefers-color-scheme: dark) { .alloc > i { background: var(--cat-fill-d, var(--bar-spent)); } }
+.alloc > i.alloc-rest { background: repeating-linear-gradient(135deg, var(--warn-bar) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--warn-bar); }
+.alloc:empty { border-radius: 5px; background: var(--sunken-2); }
+
+/* Split editor: summary card */
+.card.split-sum { padding: 14px 16px 0; }
+.sum-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.sum-payee, .sum-amt { font: var(--t-headline); }
+.sum-payee { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sum-amt { flex: none; }
+.sum-meta { font: var(--t-footnote); color: var(--ink-2); margin: 1px 0 0; }
+.split-sum .alloc { margin-top: 14px; }
+.sum-rest {
+  display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 0 13px; border-top: 0.5px solid var(--hair);
+  font: var(--t-subhead); color: var(--ink-2);
+}
+.rest-label { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; min-width: 0; }
+.rest-label svg { width: 18px; height: 18px; stroke-width: 2; flex: none; }
+.sum-rest.is-ok .rest-label svg { color: var(--pos); }
+.sum-rest.is-warn .rest-label, .sum-rest.is-warn .rest-amt { color: var(--warn); }
+.sum-rest.is-neg .rest-label, .sum-rest.is-neg .rest-amt { color: var(--neg); }
+.sum-rest:not(.is-ok) .rest-label, .sum-rest:not(.is-ok) .rest-amt { font-weight: 600; }
+.rest-fill {
+  all: unset; position: relative; flex: none; font: 600 0.7647rem/1rem var(--font); color: var(--accent); cursor: pointer; white-space: nowrap;
+}
+.rest-fill::after { content: ''; position: absolute; inset: -13px -6px; }
+.rest-fill:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+
+/* Split editor: parts */
+.card.split-lines { padding: 0; }
+.sline {
+  position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; column-gap: 12px;
+  min-height: 60px; padding: 10px 12px 10px 16px;
+}
+.split-lines > * + *::before { content: ''; position: absolute; top: 0; left: 64px; right: 0; height: 0.5px; background: var(--hair); }
+.sline-cat { all: unset; position: relative; display: flex; flex-direction: column; min-width: 0; cursor: pointer; border-radius: 8px; }
+.sline-cat::after { content: ''; position: absolute; inset: -10px -6px; }
+.sline-cat:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.sline-name { font: var(--t-body); color: var(--ink); overflow-wrap: anywhere; }
+.sline-name.is-empty { color: var(--accent); }
+.sline-meta { font: var(--t-footnote); color: var(--ink-2); margin-top: 1px; overflow-wrap: anywhere; }
+.sline-amt { width: 116px; min-width: 0; gap: 3px; }
+/* the value hugs the € like the kit's field (€ -25,00): the input is as wide as its text (--len in ch from
+   amountWidthCh(), set in TSX) */
+.sline-amt input { flex: 0 1 auto; width: calc(var(--len, 3.9) * 1ch); max-width: 100%; }
+.sline-amt input::placeholder { color: var(--ink-2); opacity: 1; }
+.field-sm.is-invalid { box-shadow: inset 0 0 0 1.5px var(--neg); }
+.sline-add {
+  all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 52px; padding: 0 16px; font: var(--t-body); color: var(--accent); cursor: pointer;
+}
+.sline-add:disabled { opacity: 0.45; cursor: default; }
+.sline-add:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 0 0 22px 22px; }
+.add-ico { width: 36px; display: grid; place-items: center; flex: none; }
+.add-ico svg { width: 20px; height: 20px; stroke-width: 2; }
+.split-note { margin-top: 12px; }
+.split-error, .split-hint { margin-top: 10px; }
+.split-hint { color: var(--warn); }
+.split-remember { margin-top: 22px; }
+.split-unsplit { margin-top: 24px; }
+.split-editor .sh-caption { margin-bottom: 4px; }
+
+/* Part page (category + memo of one part) */
+.part-head { display: flex; flex-direction: column; gap: 10px; margin: 2px 0 12px; }
+.part-memo .cfield-label { flex: none; }
+.part-memo input { font: var(--t-body); font-weight: 400; }
+.part-memo input::placeholder { color: var(--ink-2); opacity: 1; }
+
+/* ---------- rule editor: split template in % (views/Rules.tsx) ---------- */
+.share-editor { display: flex; flex-direction: column; gap: 8px; }
+.share-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.share-line { display: flex; align-items: center; gap: 6px; }
+.share-line .select { flex: 1 1 auto; min-width: 0; }
+.share-pct { position: relative; flex: 0 0 104px; }
+.share-pct .input { padding-right: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+.share-suffix { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--ink-2); pointer-events: none; }
+.share-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.share-total { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.share-total.is-ok { color: var(--pos); }
+.share-total.is-off { color: var(--neg); }
+.rule-mode { align-items: flex-start; }

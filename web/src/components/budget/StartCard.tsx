@@ -5,8 +5,8 @@ import { useState } from 'preact/hooks';
 import type { AccountSummary } from '../../../../shared/types.ts';
 import { addDays, firstDayOfMonth, monthOf } from '../../../../shared/dates.ts';
 import { errorMessage, useQuery } from '../../api.ts';
+import { accountMeta, splitAccountName } from '../../lib/accounts.ts';
 import { fmtDateMedium, fmtMonth } from '../../lib/format.ts';
-import { ACCOUNT_TYPE_LABELS } from '../../lib/labels.ts';
 import { navigate, today, toast } from '../../state.ts';
 import { Icon } from '../icons.tsx';
 import { Amount, Button, Card, Disclosure, Field, Notice, Skeleton } from '../ui.tsx';
@@ -72,16 +72,23 @@ export function StartCard(): JSX.Element {
         ) : (
           <>
             <ul class="type-list">
-              {onBudget.map((a) => (
-                <li key={a.id}>
-                  <span class="grow"><a class="link" href={`#/accounts/${a.id}`}>{a.name}</a> <small class="muted">{ACCOUNT_TYPE_LABELS[a.type]}</small></span>
-                  <Amount cents={a.balanceCents} variant="balance" />
-                </li>
-              ))}
+              {onBudget.map((a) => {
+                // Like every account row: the stored name without its trailing masked number, then bank or type and "··1864".
+                const meta = accountMeta(a);
+                return (
+                  <li key={a.id}>
+                    <span class="grow type-name">
+                      <a class="link" href={`#/accounts/${a.id}`}>{meta.title}</a>
+                      <small>{meta.lead}{meta.mask && <> <span class="mask amt">{meta.mask}</span></>}</small>
+                    </span>
+                    <Amount cents={a.balanceCents} variant="balance" />
+                  </li>
+                );
+              })}
               <li class="bud-start-total"><span class="grow">Nu samen</span><Amount cents={total} variant="balance" /></li>
             </ul>
             {tracking.length > 0 && (
-              <p class="muted small mt-1">Buiten het budget (alleen bijhouden): {tracking.map((a) => a.name).join(', ')}. Geld dat daarheen gaat telt als uitgave in een categorie.</p>
+              <p class="muted small mt-1">Buiten het budget (alleen bijhouden): {tracking.map((a) => splitAccountName(a.name).label).join(', ')}. Geld dat daarheen gaat telt als uitgave in een categorie.</p>
             )}
           </>
         )}

@@ -19,7 +19,7 @@
 // the monthly totals and the cash-flow identity are unchanged by splitting.
 import { existsSync } from 'node:fs';
 import type {
-  CategoryAmount, CategoryReport, DashboardResponse, MonthlyReport, MonthTotals, PayeeReport, RecurringReport, Transaction,
+  CategoryAmount, CategoryReport, DashboardPace, DashboardResponse, MonthlyReport, MonthTotals, PayeeReport, RecurringReport, Transaction,
 } from '../../shared/types.ts';
 import { addDays, addMonths, firstDayOfMonth, isValidDate, lastDayOfMonth, monthOf, monthRange, todayLocal } from '../../shared/dates.ts';
 import type { Config } from '../config.ts';
@@ -195,6 +195,9 @@ export function categoryReport(db: Db, from: string, to: string, kind: 'expense'
  * Spending per payee (falling back to merchant key / counterparty / description), largest first.
  * Rows in income categories are ignored; other positive rows (refunds, someone paying you back) reduce the
  * payee's total, and payees that net to 0 or less are left out. `count` is the number of payments out.
+ * `categoryName` is the category with the most money out, but only when it covers at least half of the payee's
+ * payments (uncategorised ones included); otherwise null, so one small categorised payment does not label a
+ * payee whose money mostly went elsewhere.
  */
 export function payeeReport(db: Db, from: string, to: string, limit: number): PayeeReport {
   validateRange(from, to);
@@ -209,18 +212,19 @@ export function payeeReport(db: Db, from: string, to: string, limit: number): Pa
     from, to,
   );
 
-  interface Acc { names: Map<string, number>; cents: number; paid: Set<number>; cats: Map<string, number> }
+  interface Acc { names: Map<string, number>; cents: number; out: number; paid: Set<number>; cats: Map<string, number> }
   const groups = new Map<string, Acc>();
   for (const r of rows) {
     const key = r.payee.toLocaleLowerCase('nl');
     let g = groups.get(key);
     if (!g) {
-      g = { names: new Map(), cents: 0, paid: new Set(), cats: new Map() };
+      g = { names: new Map(), cents: 0, out: 0, paid: new Set(), cats: new Map() };
       groups.set(key, g);
     }
     const spent = -Number(r.amount);
     g.cents += spent;
     if (spent > 0) {
+      g.out += spent;
       if (!g.paid.has(r.id)) {
         g.paid.add(r.id);
         g.names.set(r.payee, (g.names.get(r.payee) ?? 0) + 1);
@@ -232,7 +236,9 @@ export function payeeReport(db: Db, from: string, to: string, limit: number): Pa
   const out: PayeeReport['rows'] = [];
   for (const g of groups.values()) {
     if (g.cents <= 0 || g.paid.size === 0) continue;
-    out.push({ payee: argmax(g.names)!, cents: g.cents, count: g.paid.size, categoryName: argmax(g.cats) });
+    const category = argmax(g.cats);
+    const dominant = category !== null && g.cats.get(category)! * 2 >= g.out;
+    out.push({ payee: argmax(g.names)!, cents: g.cents, count: g.paid.size, categoryName: dominant ? category : null });
   }
   out.sort((a, b) => b.cents - a.cents || a.payee.localeCompare(b.payee, 'nl'));
   return { rows: out.slice(0, max) };
@@ -312,6 +318,7 @@ export function dashboard(db: Db, today: string, config?: DashboardConfig | Conf
       change30dCents: now.totalCents - pointAt.get(d30)!.totalCents,
       changeYtdCents: now.totalCents - pointAt.get(lastYearEnd)!.totalCents,
       byType: ACCOUNT_TYPE_ORDER.filter((t) => now.byType[t] !== undefined).map((type) => ({ type, cents: now.byType[type]! })),
+      firstDataDate: firstData,
     },
     netWorthSeries,
     currentMonth: {
@@ -326,7 +333,92 @@ export function dashboard(db: Db, today: string, config?: DashboardConfig | Conf
     uncategorizedCount,
     accounts,
     alerts,
+    pace: spendingPace(db, today, isComplete),
   };
+}
+
+// ---------- pace (Overzicht month card) ----------
+
+/**
+ * Cumulative spending per day of the current month (up to today) and of the whole previous month, classified
+ * like monthTotals: per category the rows of the month so far are netted (a refund lowers that category's
+ * spending, never below 0) and uncategorised rows count by sign. So the value at today equals the month-to-date
+ * expense of categoryReport(1st, today), and the previous month's last value equals its monthly expense.
+ * A booked row dated after today (a value date in the future) is not in `current`, while the month totals
+ * (dashboard.currentMonth) cover the whole month and do include it.
+ * `previous` is null when the transaction history does not cover the previous month.
+ */
+export function spendingPace(db: Db, today: string, isComplete: (month: string) => boolean = completeMonths(db, today)): DashboardPace {
+  const month = monthOf(today);
+  const previousMonth = addMonths(month, -1);
+  const rows = all<{ date: string; category_id: number | null; pos: number; neg: number }>(
+    db,
+    `SELECT t.booking_date AS date, t.category_id,
+            COALESCE(SUM(CASE WHEN t.amount_cents > 0 THEN t.amount_cents END), 0) AS pos,
+            COALESCE(SUM(CASE WHEN t.amount_cents < 0 THEN t.amount_cents END), 0) AS neg
+       ${REPORT_FROM} AND t.booking_date >= ? AND t.booking_date <= ?
+      GROUP BY t.booking_date, t.category_id`,
+    firstDayOfMonth(previousMonth), today,
+  );
+  const lastOfMonth = lastDayOfMonth(month);
+  const lastOfPrevious = lastDayOfMonth(previousMonth);
+
+  // Largest income of the month, per transaction: the sum of its lines with money in that are uncategorised or
+  // in an income category. Like every aggregation by category this reads tx_lines (docs/SPLITS.md rule 1): a
+  // split parent has no category of its own, so a refund split over expense categories is not income (it lowers
+  // that spending instead, like an unsplit refund), and a split salary counts for its income lines only.
+  const incomeWhere = `${REPORT_FROM} AND t.amount_cents > 0 AND (t.category_id IS NULL OR g.kind = 'income')
+       AND t.booking_date >= ? AND t.booking_date <= ?`;
+  const top = get<{ payee: string | null; counterparty_name: string | null; description: string | null; booking_date: string; cents: number }>(
+    db,
+    `SELECT t.payee, t.counterparty_name, t.description, t.booking_date, SUM(t.amount_cents) AS cents ${incomeWhere}
+      GROUP BY t.id ORDER BY cents DESC, t.booking_date DESC, t.id DESC LIMIT 1`,
+    firstDayOfMonth(month), lastOfMonth,
+  );
+  const incomeCount = top
+    ? Number(get<{ n: number }>(db, `SELECT COUNT(DISTINCT t.id) AS n ${incomeWhere}`, firstDayOfMonth(month), lastOfMonth)?.n ?? 0)
+    : 0;
+
+  return {
+    month,
+    daysInMonth: Number(lastOfMonth.slice(8, 10)),
+    current: cumulativeExpense(rows, month, Number(today.slice(8, 10))),
+    previousMonth,
+    previous: isComplete(previousMonth) ? cumulativeExpense(rows, previousMonth, Number(lastOfPrevious.slice(8, 10))) : null,
+    topIncome: top
+      ? {
+        payee: top.payee || top.counterparty_name || top.description || '',
+        date: top.booking_date,
+        cents: Number(top.cents),
+        count: incomeCount,
+      }
+      : null,
+  };
+}
+
+/** Running month-to-date expense at the end of day 1 … `days` of `month` (rows grouped per date and category). */
+function cumulativeExpense(rows: Array<{ date: string; category_id: number | null; pos: number; neg: number }>, month: string, days: number): number[] {
+  const byDay: Array<typeof rows> = Array.from({ length: days }, () => []);
+  for (const r of rows) {
+    if (!r.date.startsWith(`${month}-`)) continue;
+    const d = Number(r.date.slice(8, 10));
+    if (d >= 1 && d <= days) byDay[d - 1].push(r);
+  }
+  const net = new Map<number, number>();
+  let total = 0;
+  return byDay.map((list) => {
+    for (const r of list) {
+      if (r.category_id === null) {
+        total += -Number(r.neg); // uncategorised: money out is expense, money in is income
+        continue;
+      }
+      const before = net.get(r.category_id) ?? 0;
+      const after = before + Number(r.pos) + Number(r.neg);
+      net.set(r.category_id, after);
+      total += Math.max(0, -after) - Math.max(0, -before);
+    }
+    return total;
+  });
 }
 
 /**

@@ -1,0 +1,59 @@
+<!-- Category sheet (DESIGN §8 Budget › Category sheet): large detent, Budget recedes behind it. Edit sheet: "Gereed" in the header. -->
+<div class="sheet-scrim"></div>
+<section class="sheet" data-scroll role="dialog" aria-modal="true" aria-labelledby="sh-t" style="--cat-tile-l:#F6EEE9;--cat-tile-d:#322C28">
+  <div class="sheet-grabber"></div>
+  <header class="sheet-head">
+    <button class="btn-round hit" aria-label="Sluiten"><svg class="i"><use href="#i-x"/></svg></button>
+    <h2 class="sheet-title" id="sh-t">Categorie</h2>
+    <button class="btn btn-sm btn-ink hit">Gereed</button>
+  </header>
+  <div class="sheet-body">
+    <div class="sheet-hero">
+      <span class="tile tile-lg">🧾</span>
+      <h3 class="sh-name">Gemeentelijke belastingen</h3>
+      <p class="sh-sub">Jaarlijks Vast · beschikbaar in november</p>
+      <div class="hero-num amt"><span class="cur">€</span>210<span class="cents">,00</span></div>
+      <span class="pill pill-warn"><svg class="i"><use href="#i-need"/></svg>Nog <span class="amt">€&nbsp;38,00</span> nodig vóór 31 jan</span>
+    </div>
+
+    <dl class="card breakdown" aria-label="Opbouw van het beschikbare bedrag">
+      <div><dt>Over van oktober</dt><dd class="amt">€&nbsp;180,00</dd></div>
+      <div><dt>Toegewezen</dt><dd class="amt">+€&nbsp;30,00</dd></div>
+      <div><dt>Activiteit</dt><dd class="amt amt-zero">€&nbsp;0,00</dd></div>
+    </dl>
+
+    <div class="sh-sec"><h3>Toewijzen</h3></div>
+    <label class="field"><span class="field-label">In november</span><span class="field-value amt"><span class="cur">€</span>30,00</span></label>
+    <div class="quick-amts" role="group" aria-label="Snel toewijzen">
+      <button aria-label="Nog nodig: € 38,00 erbij, wordt € 68,00"><small><svg class="i"><use href="#i-zap"/></svg>Nog nodig</small><span class="amt">+€&nbsp;38,00</span></button>
+      <button aria-label="Zet op vorige maand: € 30,00"><small>Vorige maand</small><span class="amt">€&nbsp;30,00</span></button>
+      <button aria-label="Zet op gemiddeld: € 31,20"><small>Gemiddeld</small><span class="amt">€&nbsp;31,20</span></button>
+    </div>
+    <p class="field-foot">Nog nodig komt erbij (samen <span class="amt">€&nbsp;68,00</span>); de andere twee vervangen het bedrag.</p>
+
+    <div class="sh-sec"><h3>Doel</h3><a href="#">Wijzigen</a></div>
+    <section class="card target">
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="r-track" cx="32" cy="32" r="27"/>
+          <path class="r-need" d="M11.12 14.88A27 27 0 0 1 29.88 5.08"/>
+          <path class="r-fill" d="M34.99 5.17A27 27 0 1 1 8.27 19.13"/>
+        </svg>
+        <span class="ring-pct amt">85%</span>
+      </div>
+      <div class="row-main">
+        <span class="row-title strong"><span class="amt">€&nbsp;248,00</span> vóór 31 jan</span>
+        <span class="row-meta meta-warn"><svg class="i"><use href="#i-need"/></svg>Nog <span class="amt">€&nbsp;38,00</span> nodig</span>
+        <span class="row-meta"><span class="amt">€&nbsp;210,00</span> van <span class="amt">€&nbsp;248,00</span> opzij gezet</span>
+      </div>
+    </section>
+
+    <div class="sh-sec"><h3>Activiteit in november</h3><a href="#">Alle transacties</a></div>
+    <section class="card">
+      <div class="row act-empty">
+        <span class="tile tile-neutral"><svg class="i"><use href="#i-calendar"/></svg></span>
+        <span class="row-main"><span class="row-title">Nog geen uitgaven deze maand</span><span class="row-meta">Vorige afschrijving 27 feb · <span class="amt">€&nbsp;-241,80</span></span></span>
+      </div>
+    </section>
+  </div>
+</section>
