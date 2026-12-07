@@ -117,7 +117,3 @@ npm run check        # typecheck + tests + build
 Bij elke push naar `main` en bij elke pull request draait GitHub Actions dezelfde controle (typecheck, tests en build op Node 26). Zie [.github/workflows/check.yml](.github/workflows/check.yml).
 
 De opbouw van de code staat in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-## Plannen
-
-- Een maand laten beginnen op je salarisdag. De instelling bestaat al, maar wordt nog niet gebruikt: maanden lopen nu altijd van de 1e tot het eind van de kalendermaand.
