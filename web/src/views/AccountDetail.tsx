@@ -440,7 +440,7 @@ function PositionsSection(props: { account: AccountSummary }): JSX.Element {
       ) : positions.length === 0 ? (
         <section class="card">
           <EmptyState compact icon="coins" title="Nog geen posities" actions={<Button small icon="plus" onClick={() => setAdding(true)}>Positie toevoegen</Button>}>
-            Voeg je fondsen of obligaties toe met hun ISIN. Koersen van Euronext worden dagelijks opgehaald; voor andere fondsen vul je zelf een koers in.
+            Voeg je fondsen of obligaties toe met hun ISIN. Koersen worden dagelijks opgehaald bij Euronext, en voor niet-genoteerde fondsen bij FT Markets. Lukt dat niet, dan vul je zelf een koers in.
           </EmptyState>
         </section>
       ) : (
@@ -529,7 +529,7 @@ function PositionSheet(props: { open: boolean; onClose: () => void; accountId: n
         </Field>
         <Field label="Koersbron">
           <select class="select" value={priceSource} onChange={(e) => setPriceSource((e.currentTarget as HTMLSelectElement).value as Position['priceSource'])}>
-            <option value="euronext">Euronext (automatisch)</option>
+            <option value="euronext">Automatisch (Euronext of FT Markets)</option>
             <option value="manual">Handmatig invullen</option>
           </select>
         </Field>

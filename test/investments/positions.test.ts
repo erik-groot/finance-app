@@ -85,11 +85,13 @@ test('refreshPrices stores Euronext prices and writes computed snapshots only fo
 
   const r = await refreshPrices({ db, config, fetchImpl, now: () => new Date('2026-12-01T17:30:00Z') });
   assert.equal(r.updated, 2);
-  assert.equal(urls.length, 3, 'only held, Euronext-priced securities');
-  assert.ok(urls.some((u) => u.includes(`${WORLD}-ETFP`)), 'the user-set MIC is used');
-  assert.ok(urls.every((u) => new URL(u).searchParams.get('startdate') === '2026-11-21' && new URL(u).searchParams.get('enddate') === '2026-12-01'));
+  const euronext = urls.filter((u) => u.includes('euronext.com'));
+  assert.equal(euronext.length, 3, 'only held, Euronext-priced securities');
+  assert.ok(euronext.some((u) => u.includes(`${WORLD}-ETFP`)), 'the user-set MIC is used');
+  assert.deepEqual(urls.filter((u) => !u.includes('euronext.com')), [`https://markets.ft.com/data/funds/tearsheet/historical?s=${WORLD}%3AEUR`], 'FT is only asked for the unlisted fund');
+  assert.ok(euronext.every((u) => new URL(u).searchParams.get('startdate') === '2026-11-21' && new URL(u).searchParams.get('enddate') === '2026-12-01'));
   assert.equal(r.errors.length, 2);
-  assert.match(r.errors[0], /Geen koersen gevonden voor Wereldfonds Test \(IE00B4L5Y983\) op ETFP/);
+  assert.match(r.errors[0], /Geen koersen gevonden voor Wereldfonds Test \(IE00B4L5Y983\) op ETFP en ook niet bij FT Markets/);
   assert.match(r.errors[1], /Geen koers voor Wereldfonds Test \(IE00B4L5Y983\).*Beleggen B/);
 
   assert.equal(get<any>(db, `SELECT price, source FROM prices p JOIN securities s ON s.id = p.security_id WHERE s.isin = ? AND date = '2026-12-01'`, ASML)!.price, 999);
@@ -100,6 +102,25 @@ test('refreshPrices stores Euronext prices and writes computed snapshots only fo
   // Running again is idempotent (upsert per date).
   await refreshPrices({ db, config, fetchImpl, now: () => new Date('2026-12-01T18:30:00Z') });
   assert.equal(all(db, `SELECT * FROM balance_snapshots WHERE account_id = ?`, a).length, 1);
+});
+
+test('refreshPrices falls back to FT Markets NAVs for a fund Euronext has no quotes for', async () => {
+  const db = testDb();
+  const acc = invest(db, 'Beleggingen');
+  upsertPosition(db, { accountId: acc, isin: WORLD, name: 'Wereldfonds Test', quantity: 100, asOf: '2026-11-01' });
+  const ftPage = `<table class="mod-ui-table mod-tearsheet-historical-prices__results"><thead><tr><th>Date</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th></tr></thead><tbody>`
+    + `<tr><td><span>Thursday, December 03, 2026</span><span>Thu, Dec 03, 2026</span></td><td>23.80</td><td>23.90</td><td>23.70</td><td>23.84</td><td><span>0</span></td></tr>`
+    + `<tr><td><span>Friday, November 06, 2026</span><span>Fri, Nov 06, 2026</span></td><td>1</td><td>1</td><td>1</td><td>22.00</td><td><span>0</span></td></tr>`
+    + `</tbody></table>`;
+  const fetchImpl = (async (url: string) => new Response(url.includes('markets.ft.com') ? ftPage : csv([]))) as unknown as typeof fetch;
+
+  const r = await refreshPrices({ db, config, fetchImpl, now: () => new Date('2026-12-07T17:30:00Z') });
+  assert.deepEqual(r, { updated: 1, errors: [] });
+  assert.deepEqual(all<any>(db, 'SELECT date, price, source FROM prices').map((p) => ({ ...p })), [{ date: '2026-12-03', price: 23.84, source: 'ft' }], 'older than the lookback is skipped');
+  assert.deepEqual(
+    all<any>(db, `SELECT date, balance_cents FROM balance_snapshots WHERE account_id = ? AND source = 'computed'`, acc).map((s) => ({ ...s })),
+    [{ date: '2026-12-03', balance_cents: 238_400 }],
+  );
 });
 
 const trade = (externalId: string, date: string, kind: ParsedTrade['kind'], isin: string | null, quantity: number | null): ParsedTrade => ({
