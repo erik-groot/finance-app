@@ -1,11 +1,16 @@
-// Investment positions, manual prices and the Euronext price refresh.
+// Investment positions, manual prices, the price refresh and the allocation against market weights.
 import type { AppContext } from '../app.ts';
 import { get } from '../db/db.ts';
+import {
+  allocationInUse, getAllocation, MANUAL_MAX_AGE_MS, marketWeightsNeverChecked, parseManualWeights, refreshMarketWeights, securityExists,
+  updateAllocation, type AllocationPatch,
+} from '../investments/allocation.ts';
 import { deletePosition, listPositions, refreshPrices, setManualPrice, updatePosition, upsertPosition } from '../investments/positions.ts';
 import {
   bad, has, idParam, isValidIsin, optEnum, optNullStr, qId, readObject, reqDate, reqInt, reqNum, reqStr, requireRef,
   requireRow, type Obj, type Routes,
 } from './util.ts';
+import { isMarketSegment } from '../../shared/allocation.ts';
 import { todayLocal } from '../../shared/dates.ts';
 
 /** Quantities are units, or nominal EUR for percent-of-nominal products (Rabobank Certificaten). */
@@ -76,4 +81,40 @@ export function registerInvestmentRoutes(r: Routes, ctx: AppContext): void {
   });
 
   r.post('/api/investments/refresh', async () => await refreshPrices(ctx));
+
+  // The first time the allocation is shown there are no market weights yet: fetch them once, in line.
+  r.get('/api/investments/allocation', async () => {
+    if (marketWeightsNeverChecked(db) && allocationInUse(db)) await refreshMarketWeights(ctx);
+    return getAllocation(db);
+  });
+
+  r.patch('/api/investments/allocation', async ({ req }) => {
+    const o = await readObject(req);
+    const patch: AllocationPatch = {
+      mode: optEnum(o, 'mode', 'Doel', ['market', 'manual'] as const),
+      basis: optEnum(o, 'basis', 'Basis', ['nt', 'msci'] as const),
+    };
+    if (has(o, 'manual')) {
+      const manual = parseManualWeights(o.manual);
+      if (!manual) bad('Vul per onderdeel een percentage van 0 tot 100 in, samen meer dan 0');
+      patch.manual = manual;
+    }
+    if (has(o, 'segments')) {
+      const raw = o.segments;
+      if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) bad('Ongeldige invoer voor de fondsen');
+      patch.segments = {};
+      for (const [key, value] of Object.entries(raw as Obj)) {
+        const isin = key.toUpperCase();
+        if (!isValidIsin(isin) || !securityExists(db, isin)) bad(`Onbekend fonds: ${key}`);
+        if (value !== null && !isMarketSegment(value)) bad('Onbekend marktdeel');
+        patch.segments[isin] = value;
+      }
+    }
+    return updateAllocation(db, patch);
+  });
+
+  r.post('/api/investments/allocation/refresh', async () => {
+    await refreshMarketWeights(ctx, { maxAgeMs: MANUAL_MAX_AGE_MS });
+    return getAllocation(db);
+  });
 }

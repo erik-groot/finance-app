@@ -6,7 +6,8 @@ Self-hosted personal finance PWA for one user. Runs on a Mac mini, reachable onl
 iPhone / MacBook (Tailscale) ──HTTPS──> tailscale serve :8445 ──> Node 26 (127.0.0.1:4500) ──> SQLite (data/finance.db)
                                                                     │
                                                                     ├─> Enable Banking API (Rabobank PSD2, free restricted mode)
-                                                                    └─> Euronext (end-of-day prices for listed ISINs), FT Markets (NAVs of unlisted funds)
+                                                                    ├─> Euronext (end-of-day prices for listed ISINs), FT Markets (NAVs of unlisted funds)
+                                                                    └─> marketcaps.site (market capitalisations of the MSCI indices, for the target allocation)
 ```
 
 ## Principles
@@ -42,7 +43,7 @@ iPhone / MacBook (Tailscale) ──HTTPS──> tailscale serve :8445 ──> No
 | `server/categorize/` | Merchant normalisation, rules engine, learning, seed taxonomy | see below |
 | `server/ledger/` | Ingest, dedup, transfers, balances, net worth, reports, queries | see below |
 | `server/bank/` | Enable Banking client, auth flow, sync, scheduler | see below |
-| `server/investments/` | Positions, prices (Euronext), computed snapshots | see below |
+| `server/investments/` | Positions, prices (Euronext, FT Markets), computed snapshots, target allocation (market weights) | see below |
 | `server/maintenance/` | Backups, CSV export | `startBackupSchedule({db, config}): () => void`, `runBackup(db, config): Promise<{file, sizeBytes}>`, `exportTransactionsCsv(db): string` |
 | `server/api/` | HTTP routes → module calls | `registerRoutes(router: Router, ctx: AppContext): void` in `server/api/index.ts` |
 | `server/app.ts`, `server/server.ts` | Wiring, startup, shutdown | `createApp`, `AppContext` |
@@ -86,7 +87,7 @@ iPhone / MacBook (Tailscale) ──HTTPS──> tailscale serve :8445 ──> No
 - `map.ts`: `mapEbTransaction(t: EbTransaction, accountIban: string | null): NormalizedTx` (CRDT/DBIT sign, creditor/debtor as counterparty depending on direction, remittance info joined, entry_reference dedup, BOOK/PDNG status) and `pickBalance(balances): ParsedBalance | null` (prefer CLBD, then ITAV/XPCD...).
 - `flow.ts`: `startBankAuth(ctx: AppContext, aspspName = 'Rabobank'): Promise<{url}>` (creates a `pending` connection with random state; `valid_until` = ASPSP max consent), `handleBankCallback(ctx, code, state): Promise<{connectionId}>` (validates state, POST /sessions, stores accounts, maps accounts to local accounts by IBAN (creating them if needed), runs the initial full-history sync with `strategy=longest`).
 - `sync.ts`: `syncConnection(ctx: AppContext, connectionId: number, trigger: 'scheduled'|'manual'|'initial', psu?: Record<string,string> | null): Promise<SyncRunInfo>`; `syncAll(ctx, trigger, psu?)`. Fetches balances + transactions (`date_from` = last booked date − 7 days, or 90 days back), follows `continuation_key` with loop protection, calls `ingest(..., { source: 'bank' })`, records `sync_runs`, handles expiry (`status='expired'`), rate limits (`rate_limited`, backoff) and errors. Counts unattended calls per day and never exceeds the configured number. User-present calls use PSU headers from `psuHeadersFrom(req)`, filtered to the ASPSP's `required_psu_headers`; on a PSU header error it retries once without them.
-- `scheduler.ts`: `startScheduler({db, config}): () => void`. Runs `syncAll(..., 'scheduled')` at `config.syncTimes` (local time). No-op when Enable Banking is not configured. Also runs the daily investment price refresh (`refreshPrices`) around 18:30 on weekdays.
+- `scheduler.ts`: `startScheduler({db, config}): () => void`. Runs `syncAll(..., 'scheduled')` at `config.syncTimes` (local time). No-op when Enable Banking is not configured. Also runs the daily investment price refresh (`refreshPrices`) around 18:30 on weekdays, followed by the market weights (`refreshMarketWeights`, only when a position belongs to a market segment).
 - `status.ts`: `bankStatus(ctx): BankStatus`, `revokeConnection(ctx, id)`, `mapConnectionAccount(ctx, connId, uid, accountId)`.
 
 ### server/investments
@@ -94,6 +95,10 @@ iPhone / MacBook (Tailscale) ──HTTPS──> tailscale serve :8445 ──> No
 - `euronext.ts`: `fetchEuronextHistory(isin: string, mic: string, from: string, to: string, fetchImpl?): Promise<Array<{date, close}>>`. GET `https://live.euronext.com/en/ajax/AwlHistoricalPrice/getFullDownloadAjax/{ISIN}-{MIC}?format=csv&decimal_separator=.&date_form=d/m/Y&op=&adjusted=Y&base100=&startdate=YYYY-MM-DD&enddate=YYYY-MM-DD`. The response has 3 preamble lines, `;`-separated, `dd/mm/yyyy` dates, and an unlabeled trailing vwap column. Defensive parsing; an empty result is not an error.
 - `ft.ts`: `fetchFtFundHistory(isin, currency, from, to, fetchImpl?)`. Fallback for funds Euronext has no quotes for (unlisted funds that trade at NAV). GET `https://markets.ft.com/data/funds/tearsheet/historical?s={ISIN}:{CUR}` and parse the HTML table of the last ~30 days; stored with price source `ft`.
 - `positions.ts`: `listPositions(db, accountId?)`, `upsertPosition(db, input)`, `updatePosition`, `deletePosition`, `setManualPrice(db, isin, date, price)`, `applyTrades(db, accountId, trades: ParsedTrade[], importId)` (stores `investment_trades`, recomputes positions from buy/sell quantities when trades cover the history), `refreshPrices(ctx): Promise<{updated, errors}>` (fetches the last 10 days for each euronext security, then writes a `computed` snapshot per investment account = Σ quantity × price, with `percent_of_nominal` = nominal × price / 100).
+- `marketcaps.ts`: `fetchMarketWeights(fetchImpl?, now?): Promise<MarketWeights>` and the pure `parseMarketCaps(html)`. One plain GET of `https://www.marketcaps.site/`, which derives its numbers from the monthly MSCI factsheets. Reads the market capitalisation column of two tables: `#portfolio-msci` (the plain indices) and `#portfolio-nt` (the same, less what the Northern Trust funds exclude), for the segments `world`, `emerging_markets` and `world_small_cap`. Stores capitalisations, not percentages, so the weights can be taken over whichever segments are held. An unexpected layout or an implausible ratio is an error, never a guessed target.
+- `allocation.ts`: the target allocation. Two settings, no tables: `investment_allocation` (`mode` market or manual, `basis` nt or msci, own percentages, and the segment per ISIN where it differs from the built-in list) and `market_weights` (the last fetched weights, when they were checked, and the last error). `getAllocation(db)`, `updateAllocation(db, patch)`, `refreshMarketWeights(ctx, { maxAgeMs? })` (never throws; a failed fetch keeps the previous weights and records the error). `KNOWN_FUND_SEGMENTS` maps the Northern Trust index funds to their segment.
+
+The math lives in `shared/allocation.ts` (pure, used by the web app): `buildAllocation` groups positions per segment with current and target weight, `planBuys` splits a purchase by "water-filling" on value ÷ target (the fund that lags most is bought first, an overweight fund never, whole cents that add up to the amount), `fullRebalanceCents` is the smallest purchase that puts every fund exactly on target without selling.
 
 ## HTTP API
 

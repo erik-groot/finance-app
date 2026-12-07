@@ -1,6 +1,7 @@
 // Account detail (pushed from Rekeningen): the balance on paper with the calm area chart, recent transactions in
 // day sections (shared rows from components/tx.tsx), recorded balances ("Saldo vastleggen"), and for investment
-// accounts the positions with price refresh and manual prices. Actions live in the toolbar menu and in a quiet
+// accounts the positions with price refresh and manual prices, followed by their allocation against the market
+// weights (components/Allocation.tsx). Actions live in the toolbar menu and in a quiet
 // list at the end (DESIGN.md §6 grouped list; no graphite slab here: that is for Overzicht and Budget only).
 import type { JSX } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
@@ -10,6 +11,7 @@ import type {
 import { addDays } from '../../../shared/dates.ts';
 import { parseEuroInput } from '../../../shared/money.ts';
 import { apiPath, errorMessage, invalidate, mutate, useQuery } from '../api.ts';
+import { AllocationSection } from '../components/Allocation.tsx';
 import { AreaChart } from '../components/charts/AreaChart.tsx';
 import { Icon } from '../components/icons.tsx';
 import { TxGroups, TxSheet } from '../components/tx.tsx';
@@ -430,6 +432,7 @@ function PositionsSection(props: { account: AccountSummary }): JSX.Element {
   };
 
   return (
+    <>
     <div class="acct-section">
       <div class="section-head">
         <h2 class="section-title">Posities</h2>
@@ -476,6 +479,8 @@ function PositionsSection(props: { account: AccountSummary }): JSX.Element {
       <PositionEditSheet position={editing} onClose={() => setEditing(null)} onPrice={(p) => { setEditing(null); setPricing(p); }} onDelete={remove} />
       <PriceSheet position={pricing} onClose={() => setPricing(null)} />
     </div>
+    {q.data && <AllocationSection positions={positions} />}
+    </>
   );
 }
 

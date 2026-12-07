@@ -82,6 +82,40 @@ button.row.acct-snap-more { grid-template-columns: minmax(0, 1fr); min-height: 4
 .pos-total .row-amt { font-weight: 600; }
 .acct-section .btn-row { margin-top: 10px; }
 
+/* Verdeling: each fund's share next to its target. The bar runs to the fund's share of its own target; the tick
+   is the target (the same idea as a budget bar: bar = target width). Neutral: a small drift is not an alarm. */
+.alloc-card { padding: 3px 16px; }
+.alloc-row { position: relative; padding: 13px 0 12px; }
+.alloc-row + .alloc-row::before { content: ''; position: absolute; top: 0; left: 0; right: -16px; height: 0.5px; background: var(--hair); }
+.alloc-line { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.alloc-line .row-title { min-width: 0; }
+.alloc-nums { flex: none; font-variant-numeric: tabular-nums; }
+.alloc-nums .row-note { color: var(--ink-2); white-space: nowrap; }
+.alloc-bar { position: relative; height: 6px; border-radius: 3px; background: var(--sunken); margin: 9px 0 8px; }
+.alloc-bar > i { display: block; height: 100%; width: var(--w); min-width: 3px; border-radius: 3px; background: var(--bar-avail); }
+.alloc-bar > b { position: absolute; top: -3px; bottom: -3px; left: var(--t); width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); box-shadow: 0 0 0 1.5px var(--surface); }
+.alloc-meta { font: var(--t-footnote); color: var(--ink-2); margin: 0; overflow-wrap: anywhere; }
+.acct-section > .notice { margin-bottom: 10px; }
+.alloc-buy { margin-top: 14px; padding: 14px 16px; }
+.alloc-plan { margin: 14px -16px -14px; border-top: 0.5px solid var(--hair); }
+.alloc-plan-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; min-height: 58px; padding: 10px 16px; }
+.alloc-plan-row + .alloc-plan-row::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 0.5px; background: var(--hair); }
+.alloc-plan-row .row-meta { overflow-wrap: anywhere; }
+.alloc-zero { color: var(--ink-3); }
+.alloc-ok { display: flex; gap: 6px; font: var(--t-footnote); color: var(--ink-2); margin: 10px 4px 0; }
+.alloc-ok svg { flex: none; margin-top: 1px; color: var(--pos); }
+/* settings sheet */
+.alloc-preview { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.alloc-preview > div { min-width: 0; padding: 9px 12px; border-radius: 14px; background: var(--surface-2); box-shadow: inset 0 0 0 0.5px var(--hair); }
+.alloc-preview dt { font: var(--t-footnote); color: var(--ink-2); }
+.alloc-preview dd { margin: 1px 0 0; font: var(--t-headline); font-variant-numeric: tabular-nums; }
+.alloc-source { margin-top: -4px; }
+.sheet .list-head.alloc-funds { margin: 10px 4px -4px; }
+.alloc-manual { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; align-items: end; }
+.alloc-pct { position: relative; display: block; }
+.alloc-pct .input { padding-right: 36px; font-variant-numeric: tabular-nums; }
+.alloc-pct > span { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--ink-2); pointer-events: none; }
+
 /* ---------- Meer ---------- */
 .version { display: flex; flex-direction: column; align-items: center; gap: 1px; margin: 30px 0 0; text-align: center; }
 .version b { font: 600 0.7647rem/1.0588rem var(--font); color: var(--ink-2); }
