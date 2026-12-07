@@ -209,9 +209,9 @@
 .trw .num { justify-self: end; text-align: right; font: 500 1rem/1.3rem var(--font); color: var(--ink); white-space: nowrap; }
 .trw .num .amt-zero, .trw .num.amt-zero { color: var(--ink-3); font-weight: 400; }
 .trw-avail .pill, .trw-avail .pill-btn { margin-right: -4px; font: 600 15px/1 var(--font); }
-.trw[aria-selected="true"]::after { content: ''; position: absolute; z-index: 0; inset: 3px 6px; border-radius: 14px; background: var(--accent-soft); }
-.trw[aria-selected="true"] > * { position: relative; z-index: 1; }
-.trw[aria-selected="true"]::before, .trw[aria-selected="true"] + .trw::before { display: none; }
+.trw[aria-current="true"]::after { content: ''; position: absolute; z-index: 0; inset: 3px 6px; border-radius: 14px; background: var(--accent-soft); }
+.trw[aria-current="true"] > * { position: relative; z-index: 1; }
+.trw[aria-current="true"]::before, .trw[aria-current="true"] + .trw::before { display: none; }
 /* Toegewezen: plain number that turns into the inline capsule field (Enter edits, Esc cancels) */
 .asg-btn {
   all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: flex-end; height: 34px; min-width: 104px;
@@ -219,8 +219,8 @@
 }
 .asg-btn.amt-zero { color: var(--ink-3); font-weight: 400; }
 .asg-btn:disabled { cursor: default; }
-.trw:hover .asg-btn:not(:disabled), .trw[aria-selected="true"] .asg-btn:not(:disabled) { background: var(--sunken); }
-.trw[aria-selected="true"] .asg-btn:not(:disabled) { background: color-mix(in srgb, var(--surface) 70%, transparent); box-shadow: inset 0 0 0 0.5px var(--hair-strong); }
+.trw:hover .asg-btn:not(:disabled), .trw[aria-current="true"] .asg-btn:not(:disabled) { background: var(--sunken); }
+.trw[aria-current="true"] .asg-btn:not(:disabled) { background: color-mix(in srgb, var(--surface) 70%, transparent); box-shadow: inset 0 0 0 0.5px var(--hair-strong); }
 .bud-inline, .amount-inline { position: relative; display: block; }
 .trw .field-sm { min-width: 0; width: 118px; height: 34px; margin: -4px -14px -4px 0; box-sizing: border-box; }
 .trw .field-sm input { font-weight: 500; }
@@ -387,9 +387,10 @@
 .target-editor .segmented { align-self: stretch; }
 .weekday-picker { display: flex; gap: 6px; flex-wrap: wrap; }
 .weekday {
-  all: unset; box-sizing: border-box; width: 42px; height: 40px; border-radius: 20px; display: grid; place-items: center; cursor: pointer;
+  all: unset; box-sizing: border-box; position: relative; width: 42px; height: 40px; border-radius: 20px; display: grid; place-items: center; cursor: pointer;
   background: var(--sunken); font: 600 14px/1 var(--font); color: var(--ink-2);
 }
+.weekday::after { content: ''; position: absolute; inset: -2px -1px; } /* 44px hit area within the 6px gap */
 .weekday.is-active { background: var(--ink); color: var(--surface); }
 .weekday:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .option-cards { display: flex; flex-direction: column; gap: 6px; }
@@ -421,6 +422,8 @@ button.choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .more-row .row-title { color: var(--accent); }
 .move-form .catpicker { margin-top: 10px; }
 .move-form .field-error { margin: 8px 4px 0; }
+.as-error { margin: 0; padding: 0 16px 10px 56px; }
+.as-group > .as-error { padding: 4px 16px 8px; }
 .catpicker-list { max-height: 320px; overflow-y: auto; overscroll-behavior: contain; margin-top: 8px; border-radius: 20px; background: var(--surface-2); box-shadow: inset 0 0 0 0.5px var(--hair); }
 .pick-group-name { font: 600 13px/18px var(--font); color: var(--ink-3); padding: 12px 16px 4px; }
 .pick-row {
@@ -433,6 +436,7 @@ button.choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .pick-amt { font: 500 0.8824rem/1.1765rem var(--font); text-align: right; white-space: nowrap; }
 .pick-amt.amt-zero { color: var(--ink-3); font-weight: 400; }
 .pick-empty { font: var(--t-footnote); color: var(--ink-2); padding: 14px 16px; margin: 0; }
+.catpicker-list:empty { display: none; }
 .sheet-action .sh-actions { padding-top: 16px; }
 
 /* ---------- assign sheet (toewijzen.html): strategy cards with amounts + change preview ---------- */
@@ -510,6 +514,7 @@ button.choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .as-row-text .hint-underfunded { color: var(--warn); }
 .as-avail { flex: none; font: 500 0.8824rem/1 var(--font); }
 .as-plus { height: 30px; padding: 0 10px; font-size: 13px; }
+.as-plus::after { inset: -7px 0; } /* 44px hit area */
 .as-controls { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px 56px; }
 .as-input { display: flex; gap: 8px; align-items: center; }
 .as-input .amount-input .input { text-align: left; }
@@ -571,6 +576,7 @@ button.choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 
 .bud-start-total { font-weight: 600; }
 .bud-import { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .bud-import .notice { width: 100%; box-sizing: border-box; }
+.bud-import code { white-space: nowrap; } /* "Category Group" stays one chip */
 
 /* ---------- names: hyphenate Dutch compounds ----------
    Category and group names wrap, they are never cut off (DESIGN §8), and a Dutch compound ("Overlijdensrisicoverzekering",
@@ -584,17 +590,13 @@ button.choice:focus-visible { outline: 2px solid var(--accent); outline-offset: 
   hyphenate-limit-chars: 10 5 5;
 }
 
-/* ---------- privacy ("Bedragen verbergen") ----------
-   The amount fields carry class "amt" and blur like every amount; the one you are typing in stays readable. */
-.privacy input.amt:focus { filter: none; }
-
 /* Undo toasts carry a long text; keep their action on one line. */
 .toast-action { white-space: nowrap; flex: none; }
 
 @media (forced-colors: active) {
   .bar { border: 1px solid CanvasText; }
   .pill, .pill-btn, .opt, .quick-chip { border: 1px solid CanvasText; }
-  .trw[aria-selected="true"]::after { outline: 2px solid Highlight; }
+  .trw[aria-current="true"]::after { outline: 2px solid Highlight; }
 }
 
 /* StartCard account list: name on the first line, bank or type and the masked number under it */

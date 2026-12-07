@@ -139,7 +139,7 @@ test('privacy: money in the assign mode, the RTA breakdown and the toasts carrie
   assert.deepEqual(bareAmounts("<b class={cx('amt', n < 0 && 'neg')}>{formatCents(n)}</b>"), []);
   assert.deepEqual(bareAmounts('<p>Wijs <span class="amt">{formatCents(a)}</span> toe, <i title={formatCents(a)}>{`${formatCents(a)}`.length}</i></p>'), []);
   // The field you are typing in is readable while amounts are hidden.
-  assert.match(css, /\.privacy input\.amt:focus\s*\{\s*filter:\s*none/);
+  assert.match(css, /\.privacy \.amt:focus-within\s*\{\s*filter:\s*none/); // an <input class="amt"> or a wrapper like a split part
 });
 
 test('category names hyphenate (Dutch compounds) instead of breaking at an arbitrary letter', () => {

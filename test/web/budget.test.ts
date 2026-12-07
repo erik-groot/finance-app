@@ -725,6 +725,18 @@ test('rtaBreakdownRows: Saldocorrecties only when non-zero, lines add up, and no
   assert.equal(noAdj.find((r) => r.key === 'adjustment'), undefined);
 });
 
+test('rtaBreakdownRows: income without a category is named under Inkomsten but not counted', () => {
+  const rta = { leftoverCents: 0, incomeCents: 0, startingBalanceCents: 0, cashOverspentPrevCents: 0, assignedCents: 0, assignedInFutureCents: 0 };
+  const plain = rtaBreakdownRows(month([], { rta }));
+  assert.equal(plain.find((r) => r.key === 'income')?.sub, undefined);
+  const uncat = rtaBreakdownRows(month([], { rta: { ...rta, uncategorizedIncomeCents: 312_000 } }));
+  const income = uncat.find((r) => r.key === 'income');
+  assert.equal(income?.cents, 0, 'still not part of Inkomsten');
+  assert.match(income?.sub ?? '', /^nog €\s3\.120,00 zonder categorie, telt mee na indelen$/);
+  const both = rtaBreakdownRows(month([], { rta: { ...rta, incomeCents: 5000, startingBalanceCents: 5000, uncategorizedIncomeCents: 1200 } }));
+  assert.match(both.find((r) => r.key === 'income')?.sub ?? '', /^waarvan startsaldo €\s50,00 · nog €\s12,00 zonder categorie/);
+});
+
 // ---------- Klaar om toe te wijzen after a change (§4 with money assigned ahead) ----------
 
 /** Reference §4 chain without income or overspending after month m: X(k) = X(k-1) - A(k). */

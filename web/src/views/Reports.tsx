@@ -29,7 +29,7 @@ import {
 } from '../lib/reports.ts';
 import { buildHash } from '../lib/route.ts';
 import { Page, ToolbarMenu, usePageHeader, type MenuItem } from '../page.tsx';
-import { navigate, today } from '../state.ts';
+import { hideAmounts, navigate, today } from '../state.ts';
 
 interface Ctx {
   q: Record<string, string>;
@@ -144,13 +144,16 @@ function PeriodChip(props: { months: ReportMonths; onChange: (n: ReportMonths) =
       </button>
       {open && createPortal(
         <div ref={menu} class="glass glass-menu rp-menu" role="menu" aria-label="Periode" style={{ ...pos, '--menu-top': pos.top }}>
-          {REPORT_MONTHS.map((n) => (
-            <button key={n} type="button" role="menuitemradio" aria-checked={n === props.months ? 'true' : 'false'} class="menu-item-g"
-              onClick={() => { setOpen(false); btn.current?.focus(); if (n !== props.months) props.onChange(n); }}>
-              <span>{monthsLabel(n)}</span>
-              {n === props.months && <Icon name="check" size={20} />}
-            </button>
-          ))}
+          {/* the items scroll inside, so the specular ring stays put (components.css .menu-scroll) */}
+          <div class="menu-scroll" role="presentation">
+            {REPORT_MONTHS.map((n) => (
+              <button key={n} type="button" role="menuitemradio" aria-checked={n === props.months ? 'true' : 'false'} class="menu-item-g"
+                onClick={() => { setOpen(false); btn.current?.focus(); if (n !== props.months) props.onChange(n); }}>
+                <span>{monthsLabel(n)}</span>
+                {n === props.months && <Icon name="check" size={20} />}
+              </button>
+            ))}
+          </div>
         </div>,
         document.body,
       )}
@@ -613,6 +616,8 @@ function CategoryHeatmap(props: {
 }): JSX.Element {
   const { report: d, rows } = props;
   const maxCell = Math.max(1, ...rows.flatMap((row) => row.byMonth));
+  // A tooltip is plain text that the privacy blur cannot reach: leave the amount out while amounts are hidden.
+  const hidden = hideAmounts.value;
   return (
     <section class="rp-heat-wrap" aria-label="Per maand">
       <div class="section-head"><h2 class="section-title">Per maand</h2></div>
@@ -642,7 +647,7 @@ function CategoryHeatmap(props: {
                     return (
                       <td key={m} class="num rp-heat-cell" style={cell ?? undefined}>
                         {v > 0 ? (
-                          <a href={props.txHref(row.categoryId, firstDayOfMonth(m), lastDayOfMonth(m))} title={`${categoryLabel(row.name)}, ${fmtMonth(m)}: ${formatCents(v)}`}>
+                          <a href={props.txHref(row.categoryId, firstDayOfMonth(m), lastDayOfMonth(m))} title={hidden ? `${categoryLabel(row.name)}, ${fmtMonth(m)}` : `${categoryLabel(row.name)}, ${fmtMonth(m)}: ${formatCents(v)}`}>
                             <span class="amt">{formatCents(v, { compact: true })}</span>
                           </a>
                         ) : <span class="ink-3">–</span>}

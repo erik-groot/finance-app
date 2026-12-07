@@ -132,7 +132,7 @@ export function loadBudgetData(db: Db, today: string): BudgetData {
   data.openingBalanceCents = balances[0];
   const counted = new Map<string, number>();
 
-  const rows = all<{ month: string; cls: string; cat: number | null; cents: number; n: number }>(
+  const rows = all<{ month: string; cls: string; cat: number | null; cents: number; n: number; uncatIn: number }>(
     db,
     `SELECT substr(t.booking_date, 1, 7) AS month,
             CASE WHEN t.is_transfer = 1 AND ta.on_budget = 1 THEN 'N'
@@ -140,7 +140,8 @@ export function loadBudgetData(db: Db, today: string): BudgetData {
                  WHEN g.kind = 'expense' THEN 'E'
                  ELSE 'U' END AS cls,
             CASE WHEN g.kind = 'expense' THEN t.category_id END AS cat,
-            SUM(t.amount_cents) AS cents, COUNT(DISTINCT t.id) AS n
+            SUM(t.amount_cents) AS cents, COUNT(DISTINCT t.id) AS n,
+            SUM(CASE WHEN t.category_id IS NULL AND t.is_transfer = 0 AND t.amount_cents > 0 THEN t.amount_cents ELSE 0 END) AS uncatIn
        FROM tx_lines t
        JOIN accounts a ON a.id = t.account_id
        LEFT JOIN accounts ta ON ta.id = t.transfer_account_id
@@ -160,9 +161,10 @@ export function loadBudgetData(db: Db, today: string): BudgetData {
       if (!m) data.activity.set(r.month, (m = new Map()));
       m.set(r.cat, (m.get(r.cat) ?? 0) + cents);
     } else if (r.cls === 'U') {
-      const u = data.uncategorized.get(r.month) ?? { cents: 0, count: 0 };
+      const u = data.uncategorized.get(r.month) ?? { cents: 0, count: 0, inflow: 0 };
       u.cents += cents;
       u.count += Number(r.n);
+      u.inflow += Number(r.uncatIn);
       data.uncategorized.set(r.month, u);
     }
   }
@@ -466,6 +468,7 @@ export function budgetMonth(db: Db, month: string, today: string, opts: BudgetMo
     rta: {
       leftoverCents: mc.leftover,
       incomeCents: mc.inc - mc.adjustment,
+      uncategorizedIncomeCents: month <= current ? data.uncategorized.get(month)?.inflow ?? 0 : 0,
       startingBalanceCents: mc.startingBalance,
       adjustmentCents: mc.adjustment,
       cashOverspentPrevCents: mc.cashOSPrev,

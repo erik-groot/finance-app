@@ -76,7 +76,7 @@ export function buildAlerts(db: Db, today: string, input: AlertInput): Alert[] {
       alerts.push({
         id: `card-balance-unknown-${a.id}`,
         level: 'warning',
-        title: `Openstaand saldo ${a.name} onbekend`,
+        title: `Creditcardsaldo ${a.name} geschat`,
         message: 'De creditcardexport bevat geen saldo, dus het bedrag van vóór de eerste transactie ontbreekt. Leg één keer het openstaande bedrag vast (van je laatste overzicht of uit de Rabo-app).',
         action: { label: 'Saldo vastleggen', href: `#/accounts/${a.id}` },
       });

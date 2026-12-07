@@ -256,9 +256,10 @@ export function Dot(props: { color: string | null | undefined; size?: number }):
 export function Pill(props: { tone: 'warn' | 'neg' | 'pos' | 'neutral'; icon?: IconName; children: ComponentChildren; label?: string; class?: string }): JSX.Element {
   const icon: IconName | undefined = props.icon ?? (props.tone === 'warn' ? 'ring' : props.tone === 'neg' ? 'minusCircle' : props.tone === 'pos' ? 'check' : undefined);
   return (
-    <span class={cx('pill', `pill-${props.tone}`, props.class)} aria-label={props.label}>
+    <span class={cx('pill', `pill-${props.tone}`, props.class)}>
       {icon && <Icon name={icon} size={14} strokeWidth={2.2} />}
-      {props.children}
+      {/* aria-label is ignored on a plain span: the label goes in as hidden text instead of the visible words */}
+      {props.label ? <><span aria-hidden="true">{props.children}</span><span class="sr-only">{props.label}</span></> : props.children}
     </span>
   );
 }
@@ -280,6 +281,26 @@ export function SectionHead(props: { title: ComponentChildren; link?: { href: st
  * when > 0 (tone 'warn' amber, 'neg' brick). block = full width with equal segments (Budget, Transacties);
  * default = content width (scrolls when long). Max 3 segments on a phone when they carry counts.
  */
+/**
+ * Keyboard for a radiogroup of buttons (ARIA radio pattern): one tab stop (the checked radio, else the first), and
+ * the arrow keys, Home and End move to another radio and check it. Pass to the group's onKeyDown; give each radio
+ * `tabIndex={radioTabIndex(checked, index, anyChecked)}`.
+ */
+export function radioGroupKeys(e: KeyboardEvent): void {
+  const group = e.currentTarget as HTMLElement;
+  const radios = [...group.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)')];
+  const i = radios.indexOf(document.activeElement as HTMLButtonElement);
+  if (i < 0 || radios.length < 2) return;
+  const next = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? (i + 1) % radios.length
+    : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? (i - 1 + radios.length) % radios.length
+      : e.key === 'Home' ? 0 : e.key === 'End' ? radios.length - 1 : null;
+  if (next === null) return;
+  e.preventDefault();
+  radios[next].focus();
+  radios[next].click();
+}
+export const radioTabIndex = (checked: boolean, index: number, anyChecked: boolean): number => (checked || (!anyChecked && index === 0) ? 0 : -1);
+
 export function Segmented<T extends string>(props: {
   value: T;
   options: Array<{ value: T; label: string; count?: number; tone?: 'warn' | 'neg'; disabled?: boolean }>;
@@ -290,13 +311,14 @@ export function Segmented<T extends string>(props: {
   class?: string;
 }): JSX.Element {
   return (
-    <div class={cx('seg segmented', props.block ? 'seg-eq' : 'seg-inline', props.small && 'seg-sm', props.class)} role="radiogroup" aria-label={props.label}>
-      {props.options.map((o) => (
+    <div class={cx('seg segmented', props.block ? 'seg-eq' : 'seg-inline', props.small && 'seg-sm', props.class)} role="radiogroup" aria-label={props.label} onKeyDown={radioGroupKeys}>
+      {props.options.map((o, i) => (
         <button
           type="button"
           key={o.value}
           role="radio"
           aria-checked={o.value === props.value ? 'true' : 'false'}
+          tabIndex={radioTabIndex(o.value === props.value, i, props.options.some((x) => x.value === props.value))}
           disabled={o.disabled}
           onClick={() => props.onChange(o.value)}
         >

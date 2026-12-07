@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import vm from 'node:vm';
 
 const ORIGIN = 'https://finance.test';
+const API = 'api-v2'; // web/sw.js API_SCHEMA
 const SW_SOURCE = readFileSync(resolve(import.meta.dirname, '..', '..', 'web', 'sw.js'), 'utf8');
 
 type ReqLike = string | { url: string; method?: string; mode?: string };
@@ -138,7 +139,7 @@ async function lifecycle(sw: Sw, type: 'install' | 'activate'): Promise<void> {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 
-test('install precaches the app shell into a versioned cache; activate drops old shells only', async () => {
+test('install precaches the app shell into a versioned cache; activate drops old shells and old API schemas', async () => {
   const sw = loadSw();
   sw.setFetch(async (r) => new Response(`body of ${keyOf(r)}`));
   await lifecycle(sw, 'install');
@@ -147,8 +148,9 @@ test('install precaches the app shell into a versioned cache; activate drops old
 
   await sw.caches.open('shell-oldversion');
   await sw.caches.open('api-v1');
+  await sw.caches.open(API);
   await lifecycle(sw, 'activate');
-  assert.deepEqual((await sw.caches.keys()).sort(), ['api-v1', `shell-${VERSION}`]);
+  assert.deepEqual((await sw.caches.keys()).sort(), [API, `shell-${VERSION}`]);
 });
 
 test('GET /api: network first, and a fresh JSON copy is stored with X-Cached-At', async () => {
@@ -158,7 +160,7 @@ test('GET /api: network first, and a fresh JSON copy is stored with X-Cached-At'
   assert.ok(res);
   assert.deepEqual(await res.json(), { total: 1 });
   assert.equal(res.headers.get('X-From-Cache'), null);
-  const api = await sw.caches.open('api-v1');
+  const api = await sw.caches.open(API);
   const stored = await api.match('/api/dashboard');
   assert.ok(stored);
   assert.ok(stored.headers.get('X-Cached-At'), 'stored copy is stamped');
@@ -224,7 +226,7 @@ test('GET /api on a hanging network: the cache answers after the timeout and the
 
   release(json({ n: 2 }));
   await Promise.all(waits);
-  const api = await sw.caches.open('api-v1');
+  const api = await sw.caches.open(API);
   assert.equal(await api.text('/api/dashboard'), JSON.stringify({ n: 2 }));
 });
 
@@ -239,7 +241,7 @@ test('never cached: non-GET requests, the bank callback and non-JSON API respons
   sw.setFetch(async () => new Response('a;b\n1;2\n', { headers: { 'Content-Type': 'text/csv; charset=utf-8' } }));
   const csv = await dispatchFetch(sw, { url: '/api/export/transactions.csv' });
   assert.equal(await csv.res?.text(), 'a;b\n1;2\n');
-  const api = await sw.caches.open('api-v1');
+  const api = await sw.caches.open(API);
   assert.equal(await api.match('/api/export/transactions.csv'), undefined);
 
   const foreign = await dispatchFetch(sw, { url: 'https://example.com/x.js' });

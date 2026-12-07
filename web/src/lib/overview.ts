@@ -248,24 +248,29 @@ export function paceDomain(values: number[], maxTicks: number): { min: number; m
 }
 
 /**
- * The previous month's cumulative spending on the day axis of the current month (`days` long): cut off when it is
- * longer, and held at its total when it is shorter. So on 30 March the comparison is February's total, the same
- * figure paceCompare gives ('op 28 februari'), and the dotted line reaches the day it is compared on.
+ * The previous month's cumulative spending on the day axis of the current month (`days` long). A shorter previous
+ * month is held at its total after its last day: on 30 March the comparison is February's total, the same figure
+ * paceCompare gives ('op 28 februari'). A longer one runs day by day, and its last point is its whole total: on
+ * 28 February the comparison is all of January ('op 31 januari'), so the days after the 28th are not lost.
  */
 export function paceReference(previous: number[] | null, days: number): number[] {
   if (!previous || previous.length === 0) return [];
   const out = previous.slice(0, days);
   while (out.length < days) out.push(previous[previous.length - 1]);
+  if (previous.length > days && days > 0) out[days - 1] = previous[previous.length - 1];
   return out;
 }
 
-/** Month-to-date spending compared with the previous month on the same day (clamped to its length). */
-export function paceCompare(current: number[], previous: number[] | null, day: number): { cur: number; prev: number; prevDay: number; diff: number } | null {
+/**
+ * Month-to-date spending compared with the previous month on the same day (clamped to its length). On the last
+ * day of the current month (`daysInMonth`) a longer previous month is compared in full, as paceReference draws it.
+ */
+export function paceCompare(current: number[], previous: number[] | null, day: number, daysInMonth?: number): { cur: number; prev: number; prevDay: number; diff: number } | null {
   if (current.length === 0) return null;
   const d = Math.max(1, Math.min(day, current.length));
   const cur = current[d - 1];
   if (!previous || previous.length === 0) return null;
-  const prevDay = Math.min(d, previous.length);
+  const prevDay = d === daysInMonth ? previous.length : Math.min(d, previous.length);
   const prev = previous[prevDay - 1];
   return { cur, prev, prevDay, diff: cur - prev };
 }
@@ -390,7 +395,7 @@ export function soonRows(
     out.push({
       key: `bill-${b.key}`, kind: 'bill', title: b.payee, tileName: b.categoryName, tileColor: cat.color, date: b.nextExpectedDate,
       cents, ready: cat.availableCents !== null && cat.availableCents >= cents,
-      meta: overdue ? `Verwacht ${shortDate(b.nextExpectedDate, today)}` : `${shortDate(b.nextExpectedDate, today)} · ${relativeDays(today, b.nextExpectedDate)}`,
+      meta: overdue ? `Verwacht sinds ${shortDate(b.nextExpectedDate, today)}` : `${shortDate(b.nextExpectedDate, today)} · ${relativeDays(today, b.nextExpectedDate)}`,
     });
   }
   return out.slice(0, max);

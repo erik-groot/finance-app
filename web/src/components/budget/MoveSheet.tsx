@@ -12,7 +12,7 @@ import { Icon } from '../icons.tsx';
 import { Button, cx, Segmented, Sheet } from '../ui.tsx';
 import { moveMoney } from './actions.ts';
 import { categoryNeed, centsToEdit, coverSources, evalAmountExpression, findRow, flatRows, needRows, spentCents } from './logic.ts';
-import { AmountInput } from './parts.tsx';
+import { AmountInput, AmtText } from './parts.tsx';
 
 export type MoveDir = 'to' | 'from';
 export interface MoveRequest { anchorId: number | null; dir: MoveDir; amountCents?: number; cover?: boolean }
@@ -51,7 +51,7 @@ export function BudgetCategoryPicker(props: {
         )}
         {groups.map(({ g, rows }) => (
           <div class="pick-group" key={g.id} role="group" aria-label={g.name}>
-            <div class="pick-group-name">{g.name}</div>
+            <div class="pick-group-name" aria-hidden="true">{g.name}</div>
             {rows.map((c) => (
               <button type="button" role="option" key={c.id} aria-selected={props.value === c.id ? 'true' : 'false'} class={cx('pick-row', props.value === c.id && 'is-on')} onClick={() => props.onPick(c.id)}>
                 <CategoryTile name={c.name} color={c.color} size={28} />
@@ -61,8 +61,8 @@ export function BudgetCategoryPicker(props: {
             ))}
           </div>
         ))}
-        {groups.length === 0 && !showRta && <p class="pick-empty">Geen categorie gevonden voor “{q}”.</p>}
       </div>
+      {groups.length === 0 && !showRta && <p class="pick-empty">Geen categorie gevonden voor “{q}”.</p>}
     </div>
   );
 }
@@ -150,7 +150,7 @@ function MoveForm(props: { m: BudgetMonthResponse; req: MoveRequest; onDone: (fr
       : to === null
         ? `${formatCents(amount)} terug naar Klaar om toe te wijzen`
         : `${formatCents(amount)} van ${nameOf(m, from ?? null)} naar ${nameOf(m, to ?? null)}`;
-    const fresh = await moveMoney(m.month, from ?? null, to ?? null, amount, label);
+    const fresh = await moveMoney(m.month, from ?? null, to ?? null, amount, label, { onError: setError });
     setBusy(false);
     if (fresh) props.onDone(fresh);
   };
@@ -240,7 +240,7 @@ function MoveForm(props: { m: BudgetMonthResponse; req: MoveRequest; onDone: (fr
       <div class="sh-sec"><h3>Bedrag</h3></div>
       <AmountInput variant="capsule" fieldLabel="Verplaatsen" label="Bedrag om te verplaatsen" value={raw} onInput={(v) => { setRaw(v); setTouched(true); }} selectOnFocus onSubmit={() => void submit()} />
       {foot && <p class="cfield-foot">{foot}</p>}
-      {error && <p class="field-error" role="alert"><Icon name="alert" size={14} /> {error}</p>}
+      {error && <p class="field-error" role="alert"><Icon name="alert" size={14} /> <AmtText text={error} /></p>}
 
       <div class="sh-actions">
         <Button type="submit" variant="ink" size="lg" busy={busy} disabled={amt <= 0 || other === undefined}>

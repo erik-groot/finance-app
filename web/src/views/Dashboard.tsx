@@ -19,7 +19,7 @@ import { useBudgetMonth, useBudgetSummary, useMediaQuery } from '../components/b
 import { CategoryTile, categoryLabel } from '../components/CategoryTile.tsx';
 import { Icon, type IconName } from '../components/icons.tsx';
 import { TxSheet } from '../components/tx.tsx';
-import { Amount, cx, EmptyState, ErrorState, LinkButton, Pill, SectionHead, Sheet, Skeleton } from '../components/ui.tsx';
+import { Amount, cx, EmptyState, ErrorState, LinkButton, Pill, radioGroupKeys, radioTabIndex, SectionHead, Sheet, Skeleton } from '../components/ui.tsx';
 import { useStoredState } from '../hooks.ts';
 import { categoryVars } from '../lib/colors.ts';
 import { MONTHS_LONG, staleLabel } from '../lib/format.ts';
@@ -211,9 +211,9 @@ function sinceVerdict(change: number, from: string, t: string): VerdictPart[] {
 /** Desktop: the slab's range control (paper-free, on graphite). */
 function RangeSegments(props: { value: NwRange; onChange: (v: NwRange) => void }): JSX.Element {
   return (
-    <div class="range" role="radiogroup" aria-label="Periode">
-      {NW_RANGES.map((r) => (
-        <button key={r} type="button" role="radio" aria-checked={props.value === r ? 'true' : 'false'} aria-label={NW_RANGE_LABELS[r]} onClick={() => props.onChange(r)}>
+    <div class="range" role="radiogroup" aria-label="Periode" onKeyDown={radioGroupKeys}>
+      {NW_RANGES.map((r, i) => (
+        <button key={r} type="button" role="radio" aria-checked={props.value === r ? 'true' : 'false'} tabIndex={radioTabIndex(props.value === r, i, NW_RANGES.includes(props.value))} aria-label={NW_RANGE_LABELS[r]} onClick={() => props.onChange(r)}>
           {r}
         </button>
       ))}
@@ -279,19 +279,22 @@ function RangeChip(props: { value: NwRange; onChange: (v: NwRange) => void }): J
       </button>
       {open && createPortal(
         <div ref={menu} class="glass glass-menu range-menu" role="menu" aria-label="Periode" style={pos ? { '--menu-top': `${pos.top}px`, right: `${pos.right}px` } : undefined}>
-          {NW_RANGES.map((r) => (
-            <button
-              key={r}
-              type="button"
-              role="menuitemradio"
-              aria-checked={props.value === r ? 'true' : 'false'}
-              class="menu-item-g"
-              onClick={() => { setOpen(false); btn.current?.focus(); props.onChange(r); }}
-            >
-              <span>{NW_RANGE_LABELS[r]}</span>
-              {props.value === r && <Icon name="check" />}
-            </button>
-          ))}
+          {/* the items scroll inside, so the specular ring stays put (components.css .menu-scroll) */}
+          <div class="menu-scroll" role="presentation">
+            {NW_RANGES.map((r) => (
+              <button
+                key={r}
+                type="button"
+                role="menuitemradio"
+                aria-checked={props.value === r ? 'true' : 'false'}
+                class="menu-item-g"
+                onClick={() => { setOpen(false); btn.current?.focus(); props.onChange(r); }}
+              >
+                <span>{NW_RANGE_LABELS[r]}</span>
+                {props.value === r && <Icon name="check" />}
+              </button>
+            ))}
+          </div>
         </div>,
         document.body,
       )}
@@ -385,7 +388,7 @@ function MonthCard(props: { d: DashboardResponse; desk: boolean }): JSX.Element 
   // Always the pace value of the shown day: the headline says "t/m <day>", and the verdict and the chart compare
   // that same figure. (The month totals also count a booked row dated after today; the pace stops at today.)
   const spent = p.current[shownDay - 1] ?? d.currentMonth.expenseCents;
-  const cmp = paceCompare(p.current, p.previous, shownDay);
+  const cmp = paceCompare(p.current, p.previous, shownDay, p.daysInMonth);
   const prevName = monthName(p.previousMonth);
   const curName = monthName(p.month);
   const income = d.currentMonth.incomeCents;

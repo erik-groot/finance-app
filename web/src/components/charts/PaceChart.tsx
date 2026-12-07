@@ -1,7 +1,7 @@
 // Pace chart (Overzicht "deze maand" card, DESIGN.md §6): cumulative spending this month (solid accent line over
 // a soft wash, ending in a "today" dot) against the previous month to the same day and beyond (dotted --ink-3).
-// The x axis is the days of the current month: a longer previous month is cut off at that length, a shorter one
-// stays at its total after its last day, so the comparison dot is the same figure the card's text quotes.
+// The x axis is the days of the current month: a longer previous month reaches its whole total on the last day, a
+// shorter one stays at its total after its last day, so the comparison dot is the same figure the card's text quotes.
 // Scrubbing (pointer, touch, arrow keys) moves the guide over the days so far; the card shows that day's figures.
 import type { JSX } from 'preact';
 import { useId } from 'preact/hooks';
@@ -115,7 +115,8 @@ function PaceTable(props: PaceChartProps): JSX.Element | null {
   const days: number[] = [];
   for (let d = 1; d <= n; d += step) days.push(d);
   if (days[days.length - 1] !== n) days.push(n);
-  const prev = props.previous && props.previous.length > 0 ? props.previous : null;
+  const ref = paceReference(props.previous, Math.max(2, props.daysInMonth));
+  const prev = ref.length > 0 ? ref : null;
   return (
     <table class="sr-only">
       <caption>{props.label}</caption>
@@ -125,7 +126,7 @@ function PaceTable(props: PaceChartProps): JSX.Element | null {
           <tr key={d}>
             <td>{d}</td>
             <td>{formatCents(props.current[d - 1])}</td>
-            {prev && <td>{formatCents(prev[Math.min(d, prev.length) - 1])}</td>}
+            {prev && <td>{formatCents(prev[d - 1])}</td>}
           </tr>
         ))}
       </tbody>
