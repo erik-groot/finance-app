@@ -565,10 +565,30 @@ export function viewCounts(groups: BudgetGroupRow[]): Record<BudgetView, number>
 export interface VisibleGroup { group: BudgetGroupRow; rows: BudgetCategoryRow[] }
 
 /** Groups with their visible rows for a view. Filtered views drop empty groups; hidden categories never show here. */
+/**
+ * Order key for sorting by due date (the date pill): monthly on a day first ('1e' on top), then weekly, then
+ * yearly / every N months by this period's due date; categories without a dated need target last.
+ */
+function dueSortKey(row: BudgetCategoryRow): string {
+  const t = row.target;
+  if (!duePill(row, '0000-01') || !t) return '3';
+  const cadence = t.cadence ?? 'monthly';
+  if (cadence === 'monthly') return `0${String(t.day).padStart(2, '0')}`;
+  if (cadence === 'weekly') return `1${t.day}`;
+  return `2${row.progress?.dueDate ?? t.dueDate}`;
+}
+
+/** Rows of a group sorted by due date; ties (and rows without a date) keep the stored order. */
+export function sortByDue(rows: BudgetCategoryRow[]): BudgetCategoryRow[] {
+  return rows.map((r, i) => ({ r, i, k: dueSortKey(r) }))
+    .sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i))
+    .map((x) => x.r);
+}
+
 export function visibleGroups(groups: BudgetGroupRow[], view: BudgetView): VisibleGroup[] {
   const out: VisibleGroup[] = [];
   for (const g of groups) {
-    const rows = g.categories.filter((c) => !c.hidden && matchesView(c, view));
+    const rows = sortByDue(g.categories.filter((c) => !c.hidden && matchesView(c, view)));
     if (rows.length === 0 && (view !== 'all' || g.categories.every((c) => c.hidden))) continue;
     out.push({ group: g, rows });
   }

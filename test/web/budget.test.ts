@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import type { BudgetCategoryRow, BudgetGroupRow, BudgetMonthResponse, Target, TargetProgress } from '../../shared/types.ts';
 import { addMonths } from '../../shared/dates.ts';
 import {
-  amountPreview, applyAssignedLocally, autoNeedCents, autoNeedKind, budgetHash, budgetKeyAction, categoryNeed, centsToEdit, coverSources, describeTarget, duePill,
+  amountPreview, applyAssignedLocally, autoNeedCents, autoNeedKind, budgetHash, budgetKeyAction, categoryNeed, centsToEdit, coverSources, describeTarget, duePill, sortByDue,
   DESK_MEDIA_QUERY, DESK_MIN_WIDTH, evalAmountExpression, evalAssignInput, findRow, flatRows, futureShortfall, groupNeed, groupOf, groupSummary, halfNeed,
   hiddenRows, isBeforeStart, isPaid, KEY_CONTROL_SELECTOR, KEY_OVERLAY_SELECTOR, keyFocus, type KeyFocus, landingMonth, matchesView, monthDayFraction,
   monthSubtitle, monthTitle, moveIsAssign, moveKindLabel, nameLabel, nameList, needSplit, neighbourMonth, nextNeedId, outcomeOfChanges, parseBudgetQuery,
@@ -254,6 +254,16 @@ test('duePill: monthly day, weekday, yearly / custom due date; nothing without a
   assert.equal(duePill(r({ cadence: 'yearly', dueDate: '2026-09-23', repeat: false }, { dueDate: '2026-09-23', expired: true }), '2026-12'), null);
   assert.equal(duePill(r({ type: 'balance', cadence: null, dueDate: '2027-06-01' }), '2026-12'), null);
   assert.equal(duePill(r(null), '2026-12'), null);
+});
+
+test('sortByDue: monthly by day, weekly, yearly by due date, undated last in stored order', () => {
+  const r = (id: number, t: Partial<Target> | null, due: string | null = null) => row({ id, target: t ? target(t) : null, progress: due ? progress({ dueDate: due }) : null });
+  const rows = [
+    r(1, null), r(2, { cadence: 'yearly', dueDate: '2027-11-23' }, '2027-11-23'), r(3, { day: 24 }), r(4, { day: null }),
+    r(5, { cadence: 'yearly', dueDate: '2027-03-23' }, '2027-03-23'), r(6, { day: 1 }), r(7, { cadence: 'weekly', day: 2 }),
+    r(8, { cadence: 'yearly', dueDate: '2027-05-06' }, '2027-05-06'), r(9, { day: 1 }),
+  ];
+  assert.deepEqual(sortByDue(rows).map((x) => x.id), [6, 9, 3, 7, 5, 8, 2, 1, 4]);
 });
 
 test('rowMeta: data-generated meta lines (DESIGN.md §6 copy)', () => {
