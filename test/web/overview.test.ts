@@ -145,16 +145,22 @@ test('pace chart: no gridline below zero, and the previous month on the current 
   assert.equal(ref[27], 2_800);
   assert.equal(ref[29], paceCompare(march, feb, 30)!.prev);
   assert.equal(ref[30], 2_800);
-  // January (31 days) under February: cut off at the current month's length.
+  // January (31 days) under February: day by day, and the last day of February holds all of January.
   const jan = Array.from({ length: 31 }, (_, i) => (i + 1) * 100);
-  assert.deepEqual(paceReference(jan, 28), jan.slice(0, 28));
+  const janRef = paceReference(jan, 28);
+  assert.deepEqual(janRef.slice(0, 27), jan.slice(0, 27));
+  assert.equal(janRef[27], 3_100);
+  const feb28 = Array.from({ length: 28 }, (_, i) => (i + 1) * 90);
+  assert.deepEqual(paceCompare(feb28, jan, 28, 28), { cur: 2_520, prev: 3_100, prevDay: 31, diff: -580 });
+  assert.equal(janRef[27], paceCompare(feb28, jan, 28, 28)!.prev, 'the dot is the figure the text quotes');
+  assert.equal(paceCompare(feb28, jan, 27, 28)!.prevDay, 27, 'other days stay same-day');
   assert.deepEqual(paceReference(null, 30), []);
   assert.deepEqual(paceReference([], 30), []);
 });
 
 test('attention: short reasons and a title', () => {
   const a = (id: string, title = ''): Alert => ({ id, level: 'warning', title, message: '' });
-  assert.equal(attentionReason(a('card-balance-unknown-3', 'Openstaand saldo Rabo GoldCard ...9876 onbekend')), 'Creditcardsaldo geschat');
+  assert.equal(attentionReason(a('card-balance-unknown-3', 'Creditcardsaldo Rabo GoldCard ...9876 geschat')), 'Creditcardsaldo geschat');
   assert.equal(attentionReason(a('uncategorized', '10 transacties zonder categorie')), '10 zonder categorie');
   assert.equal(attentionReason(a('something-new', 'Iets nieuws')), 'Iets nieuws');
   assert.equal(attentionTitle(1), '1 punt vraagt aandacht');
@@ -204,7 +210,7 @@ test('Binnenkort: categories that need money first, then bills in the coming mon
   ]);
   assert.equal(rows[0].meta, 'Vóór 15 dec · over 4 weken');
   assert.equal(rows[2].meta, '24 nov · over 6 dagen');
-  assert.equal(soonRows([], [bill('Eneco', '2026-11-16', -15_367)], '2026-11-18', lookup)[0].meta, 'Verwacht 16 nov');
+  assert.equal(soonRows([], [bill('Eneco', '2026-11-16', -15_367)], '2026-11-18', lookup)[0].meta, 'Verwacht sinds 16 nov');
   assert.equal(soonRows([], [], '2026-11-18', lookup).length, 0);
   // After a price change the expected amount (and the "ready" check) is the current charge, the figure Vaste lasten
   // shows too, not the mean of the old and the new price.

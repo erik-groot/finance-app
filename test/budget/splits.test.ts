@@ -61,7 +61,7 @@ test('income lines go to Ready to Assign, uncategorised lines to U (counted once
   assert.equal(data.income.get('2026-12'), 310_000);
   assert.equal(data.activity.get('2026-12')?.get(s.boodschappen), -10_000);
   assert.equal(data.activity.get('2026-12')?.get(s.auto), -1000);
-  assert.deepEqual(data.uncategorized.get('2026-12'), { cents: -4000, count: 1 });
+  assert.deepEqual(data.uncategorized.get('2026-12'), { cents: -4000, count: 1, inflow: 0 });
   const res = budgetMonth(s.db, '2026-12', TODAY);
   assert.equal(res.uncategorized.activityCents, -4000);
   assert.equal(res.uncategorized.count, 1);

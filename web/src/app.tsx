@@ -404,18 +404,20 @@ function ToastStack(props: { inSheet?: boolean }): JSX.Element {
       el.removeAttribute('popover');
     }
   }, []);
-  // One live region for the stack (it exists before a toast is added, which is what gets announced reliably);
-  // the toasts carry no role of their own, so nothing is read twice.
+  // Two live regions (they exist before a toast is added, which is what gets announced reliably): errors are
+  // assertive so they interrupt, the rest polite. The toasts carry no role of their own, so nothing is read twice.
+  const item = (t: (typeof toasts.value)[number]) => (
+    <div key={t.id} class={cx('toast', `toast-${t.kind}`)}>
+      <Icon name={t.kind === 'error' ? 'alert' : t.kind === 'success' ? 'checkCircle' : 'info'} size={18} />
+      <span class="toast-text"><AmtText text={t.text} /></span>
+      {t.action && <button type="button" class="toast-action" onClick={() => { t.action?.run(); dismissToast(t.id); }}>{t.action.label}</button>}
+      <button type="button" class="toast-close" aria-label="Sluiten" onClick={() => dismissToast(t.id)}><Icon name="x" size={16} /></button>
+    </div>
+  );
   return (
-    <div ref={ref} class="toasts" aria-live="polite" aria-atomic="false">
-      {toasts.value.map((t) => (
-        <div key={t.id} class={cx('toast', `toast-${t.kind}`)}>
-          <Icon name={t.kind === 'error' ? 'alert' : t.kind === 'success' ? 'checkCircle' : 'info'} size={18} />
-          <span class="toast-text"><AmtText text={t.text} /></span>
-          {t.action && <button type="button" class="toast-action" onClick={() => { t.action?.run(); dismissToast(t.id); }}>{t.action.label}</button>}
-          <button type="button" class="toast-close" aria-label="Sluiten" onClick={() => dismissToast(t.id)}><Icon name="x" size={16} /></button>
-        </div>
-      ))}
+    <div ref={ref} class="toasts">
+      <div class="toast-lane" aria-live="assertive" aria-atomic="false">{toasts.value.filter((t) => t.kind === 'error').map(item)}</div>
+      <div class="toast-lane" aria-live="polite" aria-atomic="false">{toasts.value.filter((t) => t.kind !== 'error').map(item)}</div>
     </div>
   );
 }

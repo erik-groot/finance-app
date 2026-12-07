@@ -190,8 +190,6 @@ Design (unchanged from the integration pass):
 - Rapporten: with "Laatste 36 maanden" or a long detail title the period chip wraps under the title on a phone;
   at 375px it wraps for "Rapporten" too. On desktop a report detail is its own page, not inline.
 - Split parts are typed in the transaction's direction ("38", not "-38,00").
-- The attention sheet's alert titles come from the server's alert module and still say "onbekend"
-  ("Openstaand saldo … onbekend"); the row on Overzicht already says "Creditcardsaldo geschat".
 - Regels has 4 segments (kit: at most 3); they fit at 375px.
 - Long stored account names wrap in rows ("Rabo / Betaalrekening"); names stay as stored by design.
 - The sidebar has no per-item counts (the kit shows "Transacties 10").
@@ -203,29 +201,45 @@ Design (unchanged from the integration pass):
   (tile lightness is fixed by DESIGN §2).
 
 Left open by the review (low severity):
-- Errors while a sheet is open: server errors of MoveForm, the transaction sheet and "Zelf verdelen" are toasts, not
-  inline text, and a bottom toast can sit behind the iOS keyboard while a field in the sheet has focus. Error toasts
-  are announced politely (one `aria-live` region, no `role="alert"`).
-- Touch targets under 44px: `.seg-inline`, `.chip`, `.as-plus`, `.weekday` and the quick-amount chips.
 - The off switch has less than 3:1 against its card by default (as the native iOS switch); it gets a ring under
   `prefers-contrast: more` only.
-- The two chip menus (range on Overzicht, period on Rapporten) scroll as a whole when they do not fit, ring included.
 - `touch-action` on charts was left as is (`pan-y`); only sheets were changed to allow pinch-zoom.
 - No fallbacks for `color-mix()` / `linear()` (not needed on iOS 26 or current desktop browsers).
 - An iPad in the desktop shell uses the 17pt system body size, not 16px (side effect of keeping Larger Text working).
-- `web/sw.js` keeps one unversioned API cache (`api-v1`); the client is defensive about old cached shapes instead.
+- Account charts: the line can rise above the top gridline (ticks stay inside the data range, DESIGN §6).
+- Budget: the slab is 216px on a phone when the verdict names both a shortfall and overspending (guideline 200px).
 - Net worth before an investment account's first snapshot uses that snapshot's value. A portfolio that really began
   with money from another account is overstated there until a snapshot of 0 is entered for the day before
   (`server/ledger/networth.ts` header, docs/ARCHITECTURE.md). Cash accounts still show a flat lead-in at their opening
   balance in the "Alles" range of their own chart.
-- Pace card: a previous month that is longer than the current one is cut off at the current month's length.
-- Account charts: the line can rise above the top gridline (ticks stay inside the data range, DESIGN §6), and the
-  axis labels sit 3px outside the card padding.
-- Budget: the slab is 216px on a phone when the verdict names both a shortfall and overspending (guideline 200px);
-  "Inkomsten € 0,00" does not count uncategorised income, which Overzicht does show (needs a server field).
-- Privacy mode: the split part field stays blurred while typing, and the heatmap cell tooltips (`title`) still
-  hold amounts.
-- ARIA points noted by the review and not changed: `aria-selected` on desktop budget rows, headings in the category
-  listbox, roles on `Segmented` / `.range` and the toolbar capsule, and `Pill`'s `aria-label` on a plain span.
-- Binnenkort says "Verwacht 6 dec" for a charge that is overdue; Vaste lasten says "verwacht sinds 6 dec".
-- The "Category Group" code chip in the budget import help can break across lines.
+
+## Follow-up fixes (2026-12-07)
+
+Closed from "Left open by the review" (tests where the logic is pure; `npm run check` 851/851):
+- Wording: the credit-card alert is "Creditcardsaldo … geschat" (server/ledger/alerts.ts); Binnenkort says
+  "Verwacht sinds 6 dec" for an overdue charge, like Vaste lasten.
+- Errors in sheets are inline (`.field-error`, `role="alert"`): MoveForm, the transaction sheet (under the hero) and
+  Toewijzen / "Zelf verdelen" (under the row or group that failed). `setAssigned` and `moveMoney` take an optional
+  `{ onError }` (`ErrorSink`, budget/actions.ts) and toast only without it. The toast stack has two live regions:
+  errors `assertive`, the rest `polite`.
+- 44px touch targets: `.seg-inline` (transparent 4px padding round a content-box track, so the scroller no longer
+  clips the hit areas), `.chip` (`.chip-main` / `.chip-x` hit areas; the chip no longer clips with overflow hidden),
+  `.as-plus`, `.weekday`. The quick-amount capsules (`.quick-amts`, 52px) and `.quick-chip` (34 + 2 × 5) already were.
+- Privacy: `.privacy .amt:focus-within` (base.css) keeps the field you type in readable, the split part included;
+  heatmap tooltips leave the amount out while amounts are hidden.
+- Budget "Inkomsten": the server sends `rta.uncategorizedIncomeCents` (money in without a category, no transfers; not
+  part of RTA) and the breakdown says "nog € X zonder categorie, telt mee na indelen" under Inkomsten.
+- Pace card: a longer previous month is compared in full on the last day of the month (`paceReference`,
+  `paceCompare(…, daysInMonth)`); other days stay same-day. Chart, text and the screen-reader table agree.
+- ARIA: desktop budget rows use `aria-current` (CSS follows); the category listboxes have no headings inside (group
+  names are `aria-hidden` text, the empty state sits outside); `Segmented` and `.range` are real radio groups (one tab
+  stop, arrow keys, `radioGroupKeys` in ui.tsx); `Pill`'s label is hidden text. The capsule already had
+  `role="toolbar"`.
+- The range and period chip menus wrap their items in `.menu-scroll`; the "Category Group" chip stays on one line;
+  account chart labels stay inside the card padding (`.ab-chart` without the -4px margin).
+- `web/sw.js`: the API cache is versioned by `API_SCHEMA` (now `api-v2`); activate drops older `api-*` caches. Bump
+  it when a cached response would no longer fit the client.
+
+Still open from that list: the off switch contrast, `touch-action` on charts, `color-mix()` / `linear()` fallbacks,
+the iPad body size, the net-worth lead-in, the line above the top gridline and the 216px slab. Nothing here was
+checked on a real iPhone either.

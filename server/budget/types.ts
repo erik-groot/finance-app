@@ -44,7 +44,9 @@ export interface BudgetData {
   /** Expense activity per month per category. */
   activity: Map<string, Map<number, number>>;
   /** Activity of the pseudo-envelope U (Niet gecategoriseerd) per month, with the number of rows. */
-  uncategorized: Map<string, { cents: number; count: number }>;
+  /** Per month: uncategorised activity (cents, rows) and, part of it, money in without a category (`inflow`:
+   *  positive rows that are not transfers; income that only counts towards RTA once it gets an income category). */
+  uncategorized: Map<string, { cents: number; count: number; inflow: number }>;
   /** Assigned per month per expense category (months >= start, non-zero values only). */
   allocations: Map<string, Map<number, number>>;
   /** Targets of expense categories. */

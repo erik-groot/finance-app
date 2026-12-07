@@ -21,6 +21,7 @@ import {
 } from '../lib/tx.ts';
 import { CategoryTile, categoryLabel } from './CategoryTile.tsx';
 import { Icon, type IconName } from './icons.tsx';
+import { AmtText } from './budget/parts.tsx';
 import { SplitPartsCard } from './split/parts.tsx';
 import { SplitEditor } from './split/SplitEditor.tsx';
 import { Amount, Badge, cx, Sheet, Spinner } from './ui.tsx';
@@ -283,27 +284,28 @@ export function CategoryPicker(props: {
           )}
           {q === '' && featured.length > 0 && (
             <>
-              <h3 class="list-head">{props.featuredLabel ?? 'Recent gebruikt'}</h3>
+              {/* the group's aria-label names it; a heading is not allowed inside a listbox */}
+              <div class="list-head" aria-hidden="true">{props.featuredLabel ?? 'Recent gebruikt'}</div>
               <div class="card cpick-card" role="group" aria-label={props.featuredLabel ?? 'Recent gebruikt'}>
                 {featured.map((c) => row(c, c.groupName))}
               </div>
             </>
           )}
           {groups.map(({ group, categories }) => (
-            <div class="cpick-group" key={group.id}>
-              <h3 class="list-head">{group.name}</h3>
+            <div class="cpick-group" key={group.id} role="presentation">
+              <div class="list-head" aria-hidden="true">{group.name}</div>
               <div class="card cpick-card" role="group" aria-label={group.name}>
                 {categories.map((c) => row(c))}
               </div>
             </div>
           ))}
-          {groups.length === 0 && (
-            <div class="empty empty-compact">
-              <Icon name="search" size={44} strokeWidth={1.5} />
-              <h3>Geen categorie gevonden</h3>
-              <p>Niets gevonden voor “{q}”.</p>
-            </div>
-          )}
+        </div>
+      )}
+      {props.categories && groups.length === 0 && (
+        <div class="empty empty-compact">
+          <Icon name="search" size={44} strokeWidth={1.5} />
+          <h3>Geen categorie gevonden</h3>
+          <p>Niets gevonden voor “{q}”.</p>
         </div>
       )}
       {props.after}
@@ -355,6 +357,8 @@ function TxDetail(props: {
   const [learn, setLearn] = useState(true);
   const [applySimilar, setApplySimilar] = useState(true);
   const [saving, setSaving] = useState(false);
+  // A failed save is shown in the sheet (a toast can sit behind the keyboard while the note field has focus).
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [payee, setPayee] = useState(props.tx.payee);
   const [notes, setNotes] = useState(props.tx.notes ?? '');
   const cats = useQuery<CategoriesResponse>('/api/categories', { live: false });
@@ -398,6 +402,7 @@ function TxDetail(props: {
     const before = tx;
     setTx({ ...tx, ...optimistic });
     setSaving(true);
+    setSaveError(null);
     try {
       const res = await request<TransactionPatchResponse>(`/api/transactions/${tx.id}`, { method: 'PATCH', body: p });
       setTx(res.transaction);
@@ -406,7 +411,7 @@ function TxDetail(props: {
       if (okText) toast(`${okText}${extra}`, 'success');
     } catch (err) {
       setTx(before);
-      toast(errorMessage(err), 'error');
+      setSaveError(errorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -544,6 +549,7 @@ function TxDetail(props: {
             {saving && <span class="txd-saving"><Spinner size={12} /> Opslaan…</span>}
           </p>
         )}
+        {saveError && <p class="field-error txd-error" role="alert"><Icon name="alert" size={14} /> <AmtText text={saveError} /></p>}
       </div>
 
       <section class="card list txd-actions">

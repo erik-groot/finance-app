@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { AutoAssignStrategy, BudgetCategoryRow, BudgetMonthResponse } from '../../../../shared/types.ts';
 import { errorMessage } from '../../api.ts';
 import { fmtMonth } from '../../lib/format.ts';
-import { toast } from '../../state.ts';
 import { Icon } from '../icons.tsx';
 import { CategoryTile, categoryLabel } from '../CategoryTile.tsx';
 import { Amount, Button, cx, IconButton, Segmented, Sheet } from '../ui.tsx';
@@ -54,6 +53,9 @@ function AssignBody(props: { m: BudgetMonthResponse; onClose: () => void }): JSX
   const [kept, setKept] = useState<number | null>(null); // keeps the row just assigned visible in the 'need' filter
   const [auto, setAuto] = useState<'menu' | AutoAssignStrategy | null>(null);
   const [busyGroup, setBusyGroup] = useState<number | null>(null);
+  // A failure is shown inline where it happened (a toast would sit behind the keyboard while the amount field has
+  // focus): `row-<id>` under that category, `group-<id>` under the group head.
+  const [error, setError] = useState<{ at: string; text: string } | null>(null);
 
   useEffect(() => {
     if (activeId === null) return;
@@ -66,9 +68,10 @@ function AssignBody(props: { m: BudgetMonthResponse; onClose: () => void }): JSX
     .filter((x) => x.rows.length > 0);
 
   const assign = async (row: BudgetCategoryRow, value: number | null) => {
-    if (value === null) { toast('Dat bedrag begrijp ik niet. Gebruik bijvoorbeeld 250 of +25.', 'error'); return; }
+    if (value === null) { setError({ at: `row-${row.id}`, text: 'Dat bedrag begrijp ik niet. Gebruik bijvoorbeeld 250 of +25.' }); return; }
+    setError(null);
     setKept(row.id);
-    const fresh = await setAssigned(m, row.id, value, row.name);
+    const fresh = await setAssigned(m, row.id, value, row.name, { onError: (text) => setError({ at: `row-${row.id}`, text }) });
     if (!fresh) return;
     const next = nextNeedId(flatRows(fresh.groups), row.id);
     setActiveId(next ?? row.id);
@@ -76,10 +79,11 @@ function AssignBody(props: { m: BudgetMonthResponse; onClose: () => void }): JSX
 
   const fillGroup = async (groupId: number, ids: number[]) => {
     setBusyGroup(groupId);
+    setError(null);
     try {
       await autoAssign(m.month, 'underfunded', { categoryIds: ids });
     } catch (err) {
-      toast(errorMessage(err), 'error');
+      setError({ at: `group-${groupId}`, text: errorMessage(err) });
     } finally {
       setBusyGroup(null);
     }
@@ -128,9 +132,10 @@ function AssignBody(props: { m: BudgetMonthResponse; onClose: () => void }): JSX
                 <Button small variant="ghost" icon="plus" busy={busyGroup === g.id} onClick={() => void fillGroup(g.id, ids)}>Groep vullen <Eur cents={need} /></Button>
               )}
             </header>
+            {error?.at === `group-${g.id}` && <InlineError text={error.text} />}
             <div class="as-rows">
               {rows.map((r) => (
-                <AssignRow key={r.id} row={r} active={r.id === activeId} onActivate={() => setActiveId(r.id)} onAssign={(v) => void assign(r, v)} onSkip={() => setActiveId(nextNeedId(flatRows(m.groups), r.id))} />
+                <AssignRow key={r.id} row={r} error={error?.at === `row-${r.id}` ? error.text : null} active={r.id === activeId} onActivate={() => { setError(null); setActiveId(r.id); }} onAssign={(v) => void assign(r, v)} onSkip={() => setActiveId(nextNeedId(flatRows(m.groups), r.id))} />
               ))}
             </div>
           </section>
@@ -140,7 +145,11 @@ function AssignBody(props: { m: BudgetMonthResponse; onClose: () => void }): JSX
   );
 }
 
-function AssignRow(props: { row: BudgetCategoryRow; active: boolean; onActivate: () => void; onAssign: (v: number | null) => void; onSkip: () => void }): JSX.Element {
+function InlineError(props: { text: string }): JSX.Element {
+  return <p class="field-error as-error" role="alert"><Icon name="alert" size={14} /> <AmtText text={props.text} /></p>;
+}
+
+function AssignRow(props: { row: BudgetCategoryRow; error: string | null; active: boolean; onActivate: () => void; onAssign: (v: number | null) => void; onSkip: () => void }): JSX.Element {
   const r = props.row;
   const need = categoryNeed(r);
   const half = halfNeed(need);
@@ -177,6 +186,7 @@ function AssignRow(props: { row: BudgetCategoryRow; active: boolean; onActivate:
           </div>
         </div>
       )}
+      {props.error && <InlineError text={props.error} />}
     </div>
   );
 }

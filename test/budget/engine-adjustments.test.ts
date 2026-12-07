@@ -184,3 +184,22 @@ test('future months and a start month after today carry no adjustment', () => {
   assert.equal(monthOf(comp, '2026-12').adjustment, -5_000);
   for (const m of ['2027-01', '2027-02', '2027-03']) assert.equal(monthOf(comp, m).adjustment, 0, m);
 });
+
+test('money in without a category is reported next to Inkomsten, not inside it, and only for months up to today', () => {
+  const { db, checking, salaris, boodschappen } = base();
+  const savings = account(db, { name: 'Spaar', type: 'savings', onBudget: false });
+  tx(db, checking, '2026-10-15', 100_000);
+  setStart(db, '2026-11');
+  tx(db, checking, '2026-12-01', 300_000);                                     // salary, not categorised yet
+  tx(db, checking, '2026-12-01', 2_500, { categoryId: salaris });
+  tx(db, checking, '2026-12-02', 40_000, { transferAccountId: savings });     // from savings: a transfer, not income
+  tx(db, checking, '2026-12-02', -6_000);                                      // uncategorised spending
+  tx(db, checking, '2026-12-02', 1_000, { categoryId: boodschappen });         // a refund in an expense category
+
+  const dec = budgetMonth(db, '2026-12', TODAY);
+  assert.equal(dec.rta.incomeCents, 2_500);
+  assert.equal(dec.rta.uncategorizedIncomeCents, 300_000);
+  breakdownAddsUp(dec);
+  assert.equal(budgetMonth(db, '2026-11', TODAY).rta.uncategorizedIncomeCents, 0);
+  assert.equal(budgetMonth(db, '2027-01', TODAY).rta.uncategorizedIncomeCents, 0);
+});

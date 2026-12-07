@@ -529,6 +529,9 @@ export interface RtaBreakdown {
   leftoverCents: number;                // "Over van <vorige maand>" = X(m-1)
   incomeCents: number;                  // inkomsten (incl. startsaldo in de startmaand; excl. saldocorrecties)
   startingBalanceCents: number;         // part of incomeCents: opening balance of budget accounts (start month only)
+  /** Money in on budget accounts this month without a category (not transfers). NOT part of incomeCents: it only
+   *  counts towards RTA once it gets an income category. Optional for older clients and hand-built fixtures. */
+  uncategorizedIncomeCents?: number;
   /** "Saldocorrecties": change of the budget account balances not explained by counted rows (later balance
    *  snapshots, mirrored savings legs). Its own line: NOT part of incomeCents. Positive or negative.
    *  Always sent by the server (optional only for older clients and hand-built fixtures). */

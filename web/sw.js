@@ -1,6 +1,7 @@
 /* Service worker for Financiën (plain JS, not bundled). scripts/build.ts injects VERSION and PRECACHE.
  *
  * - App shell (index.html, hashed assets, manifest, icons): precached, cache-first, versioned cache.
+ * - API cache: versioned by API_SCHEMA (not by app version, so offline data survives an ordinary update).
  * - GET /api/*: network-first; on network failure, a slow network (6 s) or a 502/503/504 from
  *   `tailscale serve` while the server is down, the last cached response is returned with
  *   'X-From-Cache: 1' and 'X-Cached-At'.
@@ -11,7 +12,10 @@
 const VERSION = '__VERSION__';
 const PRECACHE = /*__PRECACHE__*/[];
 const SHELL_CACHE = `shell-${VERSION}`;
-const API_CACHE = 'api-v1';
+// Bump API_SCHEMA when a cached API response would no longer fit the client (a field renamed or removed, a shape
+// changed); activate then drops the older api-* caches. Adding a field needs no bump (the client is defensive).
+const API_SCHEMA = 2;
+const API_CACHE = `api-v${API_SCHEMA}`;
 const NAV_TIMEOUT_MS = 4000;
 const API_TIMEOUT_MS = 6000;
 const TIMEOUT = Symbol('timeout');
@@ -31,7 +35,9 @@ self.addEventListener('activate', (event) => {
     (async () => {
       const keys = await caches.keys();
       await Promise.all(
-        keys.filter((k) => k.startsWith('shell-') && k !== SHELL_CACHE).map((k) => caches.delete(k)),
+        keys
+          .filter((k) => (k.startsWith('shell-') && k !== SHELL_CACHE) || (k.startsWith('api-') && k !== API_CACHE))
+          .map((k) => caches.delete(k)),
       );
       await self.clients.claim();
     })(),

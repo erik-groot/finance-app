@@ -123,6 +123,7 @@ dialog.sheet .sheet-body:has(.cpick-foot) { padding-bottom: 0; }
 .txd-hero .hero-num { margin-top: 2px; }
 .hero-num.txd-pos { color: var(--pos); --hero-sub: var(--pos); }
 .txd-status { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 6px 0 0; font: var(--t-footnote); color: var(--ink-2); }
+.txd-error { justify-content: center; margin: 8px 0 0; text-align: center; }
 .txd-saving { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-3); }
 .txd-actions { margin-top: 20px; }
 .lrow-value.txd-cat, .lrow-value.tx-fval { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 62%; white-space: normal; text-align: right; color: var(--ink); }

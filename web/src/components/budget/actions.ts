@@ -95,8 +95,16 @@ function undoable(groupId: string | null): { action?: { label: string; run: () =
 
 // ---------- mutations ----------
 
+/** How a mutation reports a failure: a toast by default; a sheet passes `onError` to show it inline instead. */
+export interface ErrorSink { onError?: (message: string) => void }
+function reportError(err: unknown, sink?: ErrorSink): void {
+  const message = errorMessage(err);
+  if (sink?.onError) sink.onError(message);
+  else toast(message, 'error');
+}
+
 /** Set Assigned for a category (optimistic). Returns the fresh month, or null on failure. */
-export async function setAssigned(month: BudgetMonthResponse, categoryId: number, assignedCents: number, name: string): Promise<BudgetMonthResponse | null> {
+export async function setAssigned(month: BudgetMonthResponse, categoryId: number, assignedCents: number, name: string, sink?: ErrorSink): Promise<BudgetMonthResponse | null> {
   const path = budgetPath(month.month);
   const before = month;
   const old = month.groups.flatMap((g) => g.categories).find((c) => c.id === categoryId)?.assignedCents ?? 0;
@@ -112,20 +120,20 @@ export async function setAssigned(month: BudgetMonthResponse, categoryId: number
   } catch (err) {
     setCache<BudgetMonthResponse>(path, () => before);
     budgetTick.value++;
-    toast(errorMessage(err), 'error');
+    reportError(err, sink);
     return null;
   }
 }
 
 /** Move money between categories (null = Klaar om toe te wijzen). */
-export async function moveMoney(month: string, fromCategoryId: number | null, toCategoryId: number | null, amountCents: number, label: string): Promise<BudgetMonthResponse | null> {
+export async function moveMoney(month: string, fromCategoryId: number | null, toCategoryId: number | null, amountCents: number, label: string, sink?: ErrorSink): Promise<BudgetMonthResponse | null> {
   try {
     const res = await request<BudgetMutationResponse>(`${budgetPath(month)}/move`, { method: 'POST', body: { fromCategoryId, toCategoryId, amountCents, ...force(month) } });
     storeMutation(res);
     toast(label, 'success', undoable(res.groupId));
     return res.month;
   } catch (err) {
-    toast(errorMessage(err), 'error');
+    reportError(err, sink);
     return null;
   }
 }

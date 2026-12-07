@@ -63,10 +63,13 @@ input, select, textarea { font: inherit; }
 .amt-zero { color: var(--ink-3); }
 /* On an --accent-soft selection (the selected budget table row, the active row in Toewijzen) --ink-3 drops to
    3.4–4.4:1; --ink-2 keeps ≥ 4.5:1 in both themes. The doubled class outranks the per-view .amt-zero rules. */
-.trw[aria-selected="true"] .amt-zero.amt-zero, .as-row.is-active .amt-zero.amt-zero { color: var(--ink-2); }
+.trw[aria-current="true"] .amt-zero.amt-zero, .as-row.is-active .amt-zero.amt-zero { color: var(--ink-2); }
 .amt-transfer { color: var(--ink-2); }
 .is-muted, .is-muted.amt { color: var(--ink-3); }
 .privacy .amt { filter: blur(7px); }
+/* Amount fields blur like every amount; the one you are typing in stays readable (an <input class="amt">, or a
+   field wrapper with class "amt" around it, like a split part). */
+.privacy .amt:focus-within { filter: none; }
 .privacy .y-tick { visibility: hidden; }
 
 /* ---------- helpers ---------- */

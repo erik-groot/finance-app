@@ -179,7 +179,7 @@ export function makeData(spec: DataSpec): BudgetData {
     })),
     income: new Map(Object.entries(spec.income ?? {})),
     activity: toMap(spec.activity),
-    uncategorized: new Map(Object.entries(spec.uncategorized ?? {}).map(([m, cents]) => [m, { cents, count: cents === 0 ? 0 : 1 }])),
+    uncategorized: new Map(Object.entries(spec.uncategorized ?? {}).map(([m, cents]) => [m, { cents, count: cents === 0 ? 0 : 1, inflow: Math.max(0, cents) }])),
     allocations: toMap(spec.alloc),
     targets: new Map((spec.targets ?? []).map((t) => [t.categoryId, {
       type: 'need', cadence: 'monthly', everyN: 1, behavior: 'set_aside', day: null, dueDate: null, repeat: true, createdMonth: '2026-11', ...t,

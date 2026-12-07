@@ -787,7 +787,13 @@ export function rtaBreakdownRows(m: Pick<BudgetMonthResponse, 'month' | 'startMo
   const z = (c: number) => (c === 0 ? 0 : c); // no "€ -0,00"
   const rows: BreakdownRow[] = [];
   if (m.month !== m.startMonth || b.leftoverCents !== 0) rows.push({ key: 'leftover', label: `Over van ${fmtMonth(prev).split(' ')[0]}`, cents: z(b.leftoverCents) });
-  rows.push({ key: 'income', label: 'Inkomsten', cents: z(b.incomeCents), sub: b.startingBalanceCents !== 0 ? `waarvan startsaldo ${formatCents(b.startingBalanceCents)}` : undefined });
+  // Income without a category does not count yet (Overzicht does show it): say so under the line, so "Inkomsten
+  // € 0,00" next to a salary that is still uncategorised explains itself.
+  const incomeSubs = [
+    b.startingBalanceCents !== 0 ? `waarvan startsaldo ${formatCents(b.startingBalanceCents)}` : null,
+    (b.uncategorizedIncomeCents ?? 0) > 0 ? `nog ${formatCents(b.uncategorizedIncomeCents!)} zonder categorie, telt mee na indelen` : null,
+  ].filter((x): x is string => x !== null);
+  rows.push({ key: 'income', label: 'Inkomsten', cents: z(b.incomeCents), sub: incomeSubs.length > 0 ? incomeSubs.join(' · ') : undefined });
   if (adj !== 0) rows.push({ key: 'adjustment', label: 'Saldocorrecties', cents: z(adj), sub: 'saldo aangepast zonder transactie' });
   if (b.cashOverspentPrevCents !== 0) rows.push({ key: 'overspent', label: `Overbesteed in ${fmtMonthShort(prev)}`, cents: z(-b.cashOverspentPrevCents) });
   rows.push({ key: 'assigned', label: `Toegewezen in ${fmtMonthShort(m.month)}`, cents: z(-b.assignedCents) });

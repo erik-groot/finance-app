@@ -14,8 +14,11 @@
 .toasts {
   top: auto; right: auto; bottom: calc(var(--tabbar-space) + 12px); margin: 0; padding: 0; border: 0; overflow: visible;
   background: none; color: inherit;
-  display: flex; flex-direction: column; gap: 8px; align-items: center;
+  display: flex; flex-direction: column; align-items: center;
 }
+/* Both lanes stay rendered (a live region that appears with its content is not reliably announced). */
+.toast-lane { display: flex; flex-direction: column; gap: 8px; align-items: inherit; }
+.toast-lane:not(:empty) + .toast-lane:not(:empty) { margin-top: 8px; }
 .toast {
   display: flex; align-items: center; gap: 10px;
   max-width: min(520px, calc(100vw - 32px)); min-height: 44px;
@@ -342,6 +345,17 @@ label.btn { cursor: pointer; }
 }
 .seg.seg-inline { display: inline-flex; overflow-x: auto; scrollbar-width: none; }
 .seg.seg-inline::-webkit-scrollbar { display: none; }
+/* An inline control scrolls sideways, and a scroller clips the buttons' taller hit areas at its padding edge. So the
+   track gets 4px of transparent padding all round (cancelled by a -4px margin, layout unchanged) and only its
+   content box is painted: the hit areas reach 44px (36 + 2 × 4) and stay inside the clip. */
+.seg.seg-inline {
+  height: 44px; padding: 4px; margin: -4px; border-radius: 22px;
+  background-clip: content-box;
+}
+.seg.seg-inline > button { margin-block: 2px; }
+.seg.seg-inline > button:first-child { margin-left: 2px; }
+.seg.seg-inline > button:last-child { margin-right: 2px; }
+.seg.seg-inline.seg-sm { height: 44px; padding: 6px 4px; margin: -6px -4px; border-radius: 20px / 22px; } /* content box 32px, r16 */
 .seg > button {
   all: unset; box-sizing: border-box; position: relative; flex: 1 1 auto;
   display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 12px; border-radius: 16px; cursor: pointer;
@@ -375,22 +389,26 @@ label.btn { cursor: pointer; }
 .filters { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
 .chips {
   display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
-  margin: 0 calc(-1 * var(--gutter)); padding: 2px var(--gutter);
+  /* 4px above and below so the chips' 44px hit areas are not clipped by the scroller */
+  margin: -2px calc(-1 * var(--gutter)); padding: 4px var(--gutter);
   -webkit-overflow-scrolling: touch;
 }
 .chips::-webkit-scrollbar { display: none; }
 @media (min-width: 700px) { .chips { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; } }
 .chip {
   display: inline-flex; align-items: stretch; flex: none;
-  height: 36px; border-radius: 18px; overflow: hidden; background: var(--sunken);
+  height: 36px; border-radius: 18px; background: var(--sunken);
 }
+/* 44px hit areas: 4px above and below the 36px chip, and the ✕ reaches 6px past the chip's right edge. */
+.chip-main::after, .chip-x::after { content: ''; position: absolute; top: -4px; bottom: -4px; left: 0; right: 0; }
+.chip-x::after { right: -6px; }
 .chip-main {
   position: relative; display: inline-flex; align-items: center; gap: 6px;
   padding: 0 12px 0 14px; border: 0; background: none; cursor: pointer;
   font: 500 0.8824rem/1 var(--font); white-space: nowrap; color: var(--ink);
 }
 .chip-caret { color: var(--ink-3); margin-left: -2px; }
-.chip-x { width: 34px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; color: inherit; border-left: 0.5px solid var(--hair-strong); }
+.chip-x { position: relative; width: 38px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; color: inherit; border-left: 0.5px solid var(--hair-strong); }
 .chip.is-active { background: var(--accent-soft); }
 .chip.is-active .chip-main, .chip.is-active .chip-x, .chip.is-active .chip-caret { color: var(--accent); }
 .chip-main:focus-visible, .chip-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 18px; }

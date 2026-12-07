@@ -50,7 +50,7 @@ export function BudgetTable(props: {
     // push the name up in a row without bar and meta.
     const bar = props.showBars && !muted && progressParts(r, props.dayFraction) ? <BudgetBar row={r} dayFraction={props.dayFraction} /> : null;
     return (
-      <div key={r.id} id={`bt-${r.id}`} role="row" class={cx('trw', muted && 'is-muted-row')} aria-selected={selected ? 'true' : 'false'} onClick={() => props.onSelect(r.id)}>
+      <div key={r.id} id={`bt-${r.id}`} role="row" class={cx('trw', muted && 'is-muted-row')} aria-current={selected ? 'true' : undefined} onClick={() => props.onSelect(r.id)}>
         <CategoryTile name={r.name} color={r.color} />
         <span class="trw-main" role="rowheader">
           <button type="button" class="trw-name" aria-label={rowAriaLabel(r, meta)} onClick={(e) => { e.stopPropagation(); props.onSelect(r.id); }}>

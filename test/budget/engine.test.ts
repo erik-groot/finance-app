@@ -78,6 +78,7 @@ test('worked example: November start month (opening balance, overspending left u
     cashOverspentPrevCents: 0,
     assignedCents: 205_000,
     assignedInFutureCents: 0,
+    uncategorizedIncomeCents: 0,
   });
   assert.equal(nov.readyToAssignCents, 195_000);
   const h = findRow(nov, huur);
@@ -251,7 +252,7 @@ test('classification: income, activity, U, neutral transfers and ignored rows', 
   assert.equal(data.income.get('2026-12'), 300_000);
   assert.equal(data.activity.get('2026-12')?.get(boodschappen), -7_300);
   assert.equal(data.activity.get('2026-12')?.get(sparen), -10_000);
-  assert.deepEqual(data.uncategorized.get('2026-12'), { cents: -8_300, count: 4 });
+  assert.deepEqual(data.uncategorized.get('2026-12'), { cents: -8_300, count: 4, inflow: 1_500 }); // inflow: only the uncategorised € 15 (no transfers)
 
   const dec = budgetMonth(db, '2026-12', TODAY);
   assert.equal(dec.rta.incomeCents, 398_000);
