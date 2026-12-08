@@ -146,7 +146,8 @@ describe('patchTransaction', () => {
     const c = addTx(db, { accountId: acc, date: '2026-11-09', cents: -3500, merchantKey: 'voorbeeld modelbouw', categoryId: cat('Kleding') });
     run(db, `UPDATE transactions SET rule_id = (SELECT MIN(id) FROM rules), category_source = 'rule', category_id = ? WHERE id = ?`, cat('Boodschappen'), a);
 
-    assert.deepEqual(similarInfo(db, a), { count: 1, field: 'merchant_key', value: 'voorbeeld modelbouw' });
+    const info = similarInfo(db, a);
+    assert.deepEqual({ ...info, items: info.items.map((t) => t.id) }, { count: 1, field: 'merchant_key', value: 'voorbeeld modelbouw', direction: 'out', items: [b] });
     const res = patchTransaction(db, a, { categoryId: hobby, applyToSimilar: true });
     assert.equal(res.transaction.categoryId, hobby);
     assert.equal(res.transaction.categorySource, 'manual');
@@ -157,6 +158,28 @@ describe('patchTransaction', () => {
     assert.equal(getTransaction(db, b).categoryId, hobby);
     assert.equal(getTransaction(db, b).ruleId, res.rule?.id);
     assert.equal(getTransaction(db, c).categoryName, 'Kleding', 'manual rows are never overwritten');
+  });
+
+  it('similarIds limits "apply to similar" to the rows the user ticked; unknown ids are ignored', () => {
+    const { db, acc, cat } = seeded();
+    const hobby = cat("Hobby's");
+    const a = addTx(db, { accountId: acc, date: '2026-11-01', cents: -1500, merchantKey: 'voorbeeld modelbouw' });
+    const b = addTx(db, { accountId: acc, date: '2026-11-08', cents: -2500, merchantKey: 'voorbeeld modelbouw' });
+    const c = addTx(db, { accountId: acc, date: '2026-11-09', cents: -3500, merchantKey: 'voorbeeld modelbouw' });
+    const other = addTx(db, { accountId: acc, date: '2026-11-09', cents: -900, merchantKey: 'voorbeeld bakker' });
+    const info = similarInfo(db, a);
+    assert.deepEqual(info.items.map((t) => t.id), [c, b], 'newest first');
+
+    const res = patchTransaction(db, a, { categoryId: hobby, learn: false, applyToSimilar: true, similarIds: [c, other] });
+    assert.equal(res.updatedSimilar, 1);
+    assert.equal(res.rule, null);
+    assert.equal(getTransaction(db, c).categoryId, hobby);
+    assert.equal(getTransaction(db, c).categorySource, 'manual', 'without a rule the ticked rows become manual');
+    assert.equal(getTransaction(db, b).categoryId, null, 'unticked row unchanged');
+    assert.equal(getTransaction(db, other).categoryId, null, 'an id that is not similar is ignored');
+
+    const none = patchTransaction(db, b, { categoryId: hobby, learn: false, applyToSimilar: true, similarIds: [] });
+    assert.equal(none.updatedSimilar, 0);
   });
 
   it('learn: false does not create a rule; an unchanged category does not learn by default', () => {

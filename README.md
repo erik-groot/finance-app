@@ -5,7 +5,7 @@ Een persoonlijke financiën-app die thuis op je eigen Mac mini draait. Al je Rab
 ## Wat kan het?
 
 - **Overzicht**: je vermogen en het verloop daarvan, inkomsten en uitgaven deze maand, uitgaven per categorie, de laatste transacties en waarschuwingen (bijvoorbeeld: bankkoppeling verloopt bijna, creditcard-export is oud).
-- **Transacties**: zoeken, filteren en categoriseren. De app leert van je correcties en kan vergelijkbare transacties meteen mee aanpassen. Eigen regels zijn ook mogelijk.
+- **Transacties**: zoeken, filteren en categoriseren. Zet je "Onthoud" aan, dan maakt de app een regel voor nieuwe transacties van die tegenpartij; met "Ook vergelijkbare" zie je eerst welke bestaande transacties mee veranderen en vink je per stuk aan wat klopt. Eigen regels zijn ook mogelijk.
 - **Rapporten**: per maand, per categorie, vermogen in de tijd, grootste ontvangers en vaste lasten en abonnementen (inclusief prijsstijgingen).
 - **Budget** (envelopbudget, zoals YNAB): geef elke euro een bestemming in je eigen categorieën. Met doelen per categorie, automatisch toewijzen, geld tussen enveloppen verschuiven (met ongedaan maken), suggesties voor doelen en de leeftijd van je geld. Werking en rekenregels: [docs/BUDGET.md](docs/BUDGET.md).
 - **Gesplitste transacties**: verdeel één afschrijving over meerdere categorieën, en laat de app die verdeling onthouden voor de volgende keer. Zie [docs/SPLITS.md](docs/SPLITS.md).

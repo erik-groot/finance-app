@@ -63,3 +63,11 @@ test('period presets are whole months and round-trip through matchPeriod', () =>
   assert.equal(matchPeriod(undefined, undefined, today), 'all');
   assert.equal(matchPeriod('2026-11-02', '2026-11-30', today), null);
 });
+
+test('learnedRuleText: the condition of the rule "Onthoud" would make', async () => {
+  const { learnedRuleText } = await import('../../web/src/lib/labels.ts');
+  assert.equal(learnedRuleText('counterparty_iban', 'NL91ABNA0417164300', 'out'), 'IBAN tegenpartij is NL91 ABNA 0417 1643 00 · alleen afschrijvingen');
+  assert.equal(learnedRuleText('merchant_key', 'voorbeeld bakker', 'in'), 'Winkel (herkend) is voorbeeld bakker · alleen bijschrijvingen');
+  assert.equal(learnedRuleText('creditor_id', 'NL00ZZZ000000000000', null), 'Incassant-ID is NL00ZZZ000000000000');
+  assert.equal(learnedRuleText(null, null, null), null);
+});

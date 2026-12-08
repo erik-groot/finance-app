@@ -191,7 +191,8 @@ interface PatchRow {
  * category also marks it as a transfer, any other category unmarks it. isTransfer = true clears a non-transfer
  * category, isTransfer = false unpairs the row. Setting a category (or null), or marking the row as a transfer,
  * removes an existing split (docs/SPLITS.md rule 8). learn (default: when the category changed to a non-null
- * value) upserts a learned rule; applyToSimilar puts the category on similar, not manually categorised rows.
+ * value) upserts a learned rule; applyToSimilar puts the category on similar, not manually categorised rows
+ * (only those in similarIds when given: the rows the user ticked in the review).
  */
 export function patchTransaction(db: Db, id: number, patch: TransactionPatch): TransactionPatchResponse {
   return transaction(db, () => {
@@ -265,7 +266,11 @@ export function patchTransaction(db: Db, id: number, patch: TransactionPatch): T
 
     let updatedSimilar = 0;
     if (hasCategory && patch.applyToSimilar) {
-      const ids = similarTransactions(db, id).ids;
+      let ids = similarTransactions(db, id).ids;
+      if (patch.similarIds) {
+        const picked = new Set(patch.similarIds);
+        ids = ids.filter((x) => picked.has(x));
+      }
       const simSource = categoryId === null ? 'none' : rule ? 'rule' : 'manual';
       const simRule = categoryId !== null && rule ? rule.id : null;
       for (let i = 0; i < ids.length; i += 500) {
@@ -344,9 +349,27 @@ export function deleteManualTransaction(db: Db, id: number): void {
   run(db, 'DELETE FROM transactions WHERE id = ?', id);
 }
 
-/** How many other transactions look like this one (for "ook toepassen op N vergelijkbare"). */
+/** At most this many similar transactions are listed for review (count is always the full number). */
+const SIMILAR_ITEMS_MAX = 500;
+
+/**
+ * The other transactions that look like this one (for "ook toepassen op N vergelijkbare" and its review list),
+ * and the condition a learned rule would get: field, value and direction.
+ */
 export function similarInfo(db: Db, id: number): SimilarResponse {
-  if (!get(db, 'SELECT 1 AS x FROM transactions WHERE id = ?', id)) throw new HttpError(404, 'Transactie niet gevonden');
+  const row = get<{ amount_cents: number }>(db, 'SELECT amount_cents FROM transactions WHERE id = ?', id);
+  if (!row) throw new HttpError(404, 'Transactie niet gevonden');
   const s = similarTransactions(db, id);
-  return { count: s.ids.length, field: s.field, value: s.value };
+  const shown = s.ids.slice(0, SIMILAR_ITEMS_MAX);
+  const byId = new Map<number, Transaction>();
+  for (let i = 0; i < shown.length; i += 500) {
+    const chunk = shown.slice(i, i + 500);
+    const rows = attachSplits(db, all(db, `${TX_SELECT} WHERE t.id IN (${chunk.map(() => '?').join(',')})`, ...chunk).map(rowToTransaction));
+    for (const t of rows) byId.set(t.id, t);
+  }
+  const direction = s.field === null ? null : row.amount_cents > 0 ? 'in' : row.amount_cents < 0 ? 'out' : null;
+  return {
+    count: s.ids.length, field: s.field, value: s.value, direction,
+    items: shown.map((x) => byId.get(x)).filter((t): t is Transaction => t !== undefined),
+  };
 }

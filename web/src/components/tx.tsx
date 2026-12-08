@@ -14,7 +14,7 @@ import { formatCents } from '../../../shared/money.ts';
 import { apiPath, errorMessage, request, useQuery } from '../api.ts';
 import { lsGetJson, lsSet, today, toast } from '../state.ts';
 import { fmtDayRelative, fmtIban, fmtNumber, plural } from '../lib/format.ts';
-import { RULE_FIELD_LABELS, SOURCE_LABELS } from '../lib/labels.ts';
+import { RULE_FIELD_LABELS, SOURCE_LABELS, learnedRuleText } from '../lib/labels.ts';
 import {
   accountLabels, amountForCategory, dayHeading, featuredCategories, groupByDate, groupCategories, heroParts, isSplitTx, partsLabel,
   pushRecent, splitLabel, suggestCategories, weekdayDate, type CategoryFilter,
@@ -24,7 +24,7 @@ import { Icon, type IconName } from './icons.tsx';
 import { AmtText } from './budget/parts.tsx';
 import { SplitPartsCard } from './split/parts.tsx';
 import { SplitEditor } from './split/SplitEditor.tsx';
-import { Amount, Badge, cx, Sheet, Spinner } from './ui.tsx';
+import { Amount, Badge, Button, cx, Sheet, Spinner } from './ui.tsx';
 
 /** localStorage key: the categories picked most recently (ids, newest first), shown first in pickers. */
 export const LS_RECENT_CATEGORIES = 'fin.recentCategories';
@@ -344,7 +344,64 @@ export function TxSheet(props: {
   );
 }
 
-type TxPage = 'main' | 'category' | 'split';
+/**
+ * "Ook vergelijkbare" review (pushed page): the chosen category, the rule that "Onthoud" would make, and the
+ * similar transactions with a tick each (all ticked). Only ticked rows get the category; going back changes nothing.
+ */
+function SimilarReview(props: {
+  tx: Transaction;
+  category: Category;
+  similar: SimilarResponse | null | undefined;
+  learn: boolean;
+  ruleText: string | null;
+  unticked: Set<number>;
+  onToggle: (id: number) => void;
+  onAll: (on: boolean) => void;
+  onBack: () => void;
+  onConfirm: () => void;
+  accountLabels: Map<number, string> | null;
+}): JSX.Element {
+  const items = props.similar?.items ?? [];
+  const ticked = items.filter((t) => !props.unticked.has(t.id)).length;
+  const hidden = (props.similar?.count ?? 0) - items.length;
+  const cat = categoryLabel(props.category.name);
+  return (
+    <div class="txpage simrev">
+      <PageHead title="Controleren" backLabel="Categorie" onBack={props.onBack} large />
+      <p class="simrev-intro">
+        <strong>{props.tx.payee || 'Deze transactie'}</strong> wordt <strong>{cat}</strong>.{' '}
+        {props.learn && props.ruleText
+          ? <>Er komt een regel voor nieuwe transacties: <span class="simrev-rule">{props.ruleText}</span>.</>
+          : 'Er komt geen regel; nieuwe transacties blijven zoals ze zijn.'}
+      </p>
+      <div class="list-head simrev-head">
+        <span>Ook {cat} maken?</span>
+        <button type="button" class="section-link" onClick={() => props.onAll(ticked < items.length)}>
+          {ticked < items.length ? 'Alles aan' : 'Alles uit'}
+        </button>
+      </div>
+      <ul class="card list simrev-list">
+        {items.map((t) => (
+          <li key={t.id}>
+            <label class="simrev-row">
+              <input type="checkbox" class="sugg-check" checked={!props.unticked.has(t.id)} onChange={() => props.onToggle(t.id)} />
+              <TxRow tx={t} showDate showAccount accountLabel={props.accountLabels?.get(t.accountId)} />
+            </label>
+          </li>
+        ))}
+      </ul>
+      {hidden > 0 && <p class="list-foot">En nog {plural(hidden, 'oudere transactie', 'oudere transacties')} die niet worden aangepast.</p>}
+      <p class="list-foot">Wat je uitvinkt, houdt zijn huidige categorie. Handmatig gekozen categorieën worden nooit overschreven.</p>
+      <div class="cpick-foot simrev-foot">
+        <Button variant="primary" icon="check" size="lg" block onClick={props.onConfirm}>
+          {ticked > 0 ? `Opslaan voor ${plural(ticked + 1, 'transactie', 'transacties')}` : 'Alleen deze opslaan'}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+type TxPage = 'main' | 'category' | 'similar' | 'split';
 
 function TxDetail(props: {
   tx: Transaction;
@@ -354,8 +411,12 @@ function TxDetail(props: {
 }): JSX.Element {
   const [tx, setTx] = useState(props.tx);
   const [page, setPage] = useState<TxPage>('main');
-  const [learn, setLearn] = useState(true);
-  const [applySimilar, setApplySimilar] = useState(true);
+  // Both off until the user turns them on: a rule or a bulk change is always an explicit choice.
+  const [learn, setLearn] = useState(false);
+  const [applySimilar, setApplySimilar] = useState(false);
+  // "Ook vergelijkbare": the category waiting for the review page, and the rows the user unticked there.
+  const [pendingCat, setPendingCat] = useState<Category | null>(null);
+  const [unticked, setUnticked] = useState<Set<number>>(new Set());
   const [saving, setSaving] = useState(false);
   // A failed save is shown in the sheet (a toast can sit behind the keyboard while the note field has focus).
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -370,6 +431,9 @@ function TxDetail(props: {
     { live: false },
   );
   const similarCount = similar.data?.count ?? 0;
+  const ruleText = similar.data ? learnedRuleText(similar.data.field, similar.data.value, similar.data.direction) : null;
+  // A rule needs an identifier (IBAN, incassant, herkende winkel of naam); without one "Onthoud" can do nothing.
+  const canLearn = !similar.data || ruleText !== null;
   const returnTo = useRef<TxPage | null>(null);
   const catRow = useRef<HTMLButtonElement>(null);
   const splitRow = useRef<HTMLButtonElement>(null);
@@ -380,7 +444,7 @@ function TxDetail(props: {
     setPage(p);
   };
   // Pushed pages go back on Esc / scrim / drag (the split editor sets its own handler while it is shown).
-  props.backRef.current = page === 'category' ? () => go('main') : page === 'split' ? () => go('main') : null;
+  props.backRef.current = page === 'category' || page === 'split' ? () => go('main') : page === 'similar' ? () => go('category') : null;
   useEffect(() => () => { props.backRef.current = null; }, []);
 
   useEffect(() => {
@@ -418,14 +482,34 @@ function TxDetail(props: {
   }
 
   function pick(c: Category | null) {
-    go('main');
     if (c) rememberCategory(c.id);
-    if ((c?.id ?? null) === tx.categoryId) return;
+    // "Ook vergelijkbare" first shows the transactions it would change, so the user sees what they say yes to.
+    if (c && applySimilar && similarCount > 0) {
+      setPendingCat(c);
+      setUnticked(new Set());
+      setPage('similar');
+      return;
+    }
+    go('main');
+    if ((c?.id ?? null) === tx.categoryId && !(c && learn)) return;
+    save(c, []);
+  }
+
+  function save(c: Category | null, similarIds: number[]) {
     void patch(
-      { categoryId: c?.id ?? null, learn: c ? learn : false, applyToSimilar: c ? applySimilar && similarCount > 0 : false },
+      { categoryId: c?.id ?? null, learn: c ? learn && canLearn : false, applyToSimilar: c !== null && similarIds.length > 0, similarIds },
       { categoryId: c?.id ?? null, categoryName: c?.name ?? null, categoryColor: c?.color ?? null, categorySource: 'manual' },
       c ? `Gecategoriseerd als ${categoryLabel(c.name)}` : 'Categorie verwijderd',
     );
+  }
+
+  function confirmSimilar() {
+    const c = pendingCat;
+    if (!c) return;
+    const ids = (similar.data?.items ?? []).map((t) => t.id).filter((x) => !unticked.has(x));
+    setPendingCat(null);
+    go('main');
+    save(c, ids);
   }
 
   function savePayee() {
@@ -467,20 +551,31 @@ function TxDetail(props: {
           after={
             <div class="cpick-foot">
               <section class="card list">
-                <label class="lrow">
+                <label class={cx('lrow', !canLearn && 'is-disabled')}>
                   <span class="lrow-text">
                     <span class="lrow-title">Onthoud voor {tx.payee || 'deze tegenpartij'}</span>
-                    <span class="lrow-sub">Maakt een regel voor nieuwe transacties</span>
+                    <span class="lrow-sub one-line">
+                      {!canLearn ? 'Geen vaste tegenpartij, dus geen regel mogelijk' : ruleText ? `Regel: ${ruleText}` : 'Maakt een regel voor nieuwe transacties'}
+                    </span>
                   </span>
-                  <input type="checkbox" role="switch" class="switch" checked={learn} onChange={(e) => setLearn((e.currentTarget as HTMLInputElement).checked)} />
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    class="switch"
+                    checked={learn && canLearn}
+                    disabled={!canLearn}
+                    onChange={(e) => setLearn((e.currentTarget as HTMLInputElement).checked)}
+                  />
                 </label>
                 {similarCount > 0 && (
                   <label class="lrow">
                     <span class="lrow-text">
                       <span class="lrow-title">Ook {plural(similarCount, 'vergelijkbare transactie', 'vergelijkbare transacties')}</span>
-                      {similar.data?.field && (
-                        <span class="lrow-sub one-line">Zelfde {RULE_FIELD_LABELS[similar.data.field].toLowerCase()}{similar.data.value ? `: ${similar.data.value}` : ''}</span>
-                      )}
+                      <span class="lrow-sub one-line">
+                        {similar.data?.field
+                          ? `Zelfde ${RULE_FIELD_LABELS[similar.data.field].toLowerCase()}${similar.data.value ? `: ${similar.data.value}` : ''} · je controleert ze eerst`
+                          : 'Je controleert ze eerst'}
+                      </span>
                     </span>
                     <input type="checkbox" role="switch" class="switch" checked={applySimilar} onChange={(e) => setApplySimilar((e.currentTarget as HTMLInputElement).checked)} />
                   </label>
@@ -490,6 +585,28 @@ function TxDetail(props: {
           }
         />
       </div>
+    );
+  }
+
+  if (page === 'similar' && pendingCat) {
+    return (
+      <SimilarReview
+        tx={tx}
+        category={pendingCat}
+        similar={similar.data}
+        learn={learn && canLearn}
+        ruleText={ruleText}
+        unticked={unticked}
+        onToggle={(id) => setUnticked((s) => {
+          const n = new Set(s);
+          if (n.has(id)) n.delete(id); else n.add(id);
+          return n;
+        })}
+        onAll={(on) => setUnticked(on ? new Set() : new Set((similar.data?.items ?? []).map((t) => t.id)))}
+        onBack={() => go('category')}
+        onConfirm={confirmSimilar}
+        accountLabels={accounts.data ? accountLabels(accounts.data) : null}
+      />
     );
   }
 

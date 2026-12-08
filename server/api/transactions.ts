@@ -9,7 +9,7 @@ import {
 import { MAX_SPLIT_LINES, MAX_SPLIT_MEMO } from '../ledger/splits.ts';
 import type { ManualTransactionInput, SplitInput, TransactionPatch, TransactionQuery } from '../../shared/types.ts';
 import {
-  MAX_CENTS, bad, dateRange, idParam, notFound, optBool, optNullId, optNullStr, qBool, qDate, qEnum, qId, qInt, qStr,
+  MAX_CENTS, bad, dateRange, has, idParam, notFound, optBool, optNullId, optNullStr, qBool, qDate, qEnum, qId, qInt, qStr,
   readObject, reqDate, reqInt, reqStr, requireRef, requireRow, type Obj, type Routes,
 } from './util.ts';
 
@@ -50,6 +50,13 @@ export function parseTransactionPatch(o: Obj): TransactionPatch {
   if (learn !== undefined) patch.learn = learn;
   const applyToSimilar = optBool(o, 'applyToSimilar', 'Toepassen op vergelijkbare');
   if (applyToSimilar !== undefined) patch.applyToSimilar = applyToSimilar;
+  if (has(o, 'similarIds')) {
+    const v = o.similarIds;
+    if (!Array.isArray(v) || v.length > 10_000 || !v.every((x) => Number.isSafeInteger(x) && (x as number) > 0)) {
+      bad('Vergelijkbare transacties: verwacht een lijst met id\'s');
+    }
+    patch.similarIds = v as number[];
+  }
   return patch;
 }
 
