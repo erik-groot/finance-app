@@ -204,6 +204,11 @@ export async function loadSettings(): Promise<void> {
   } catch { /* offline: keep the cached local preference */ }
 }
 
+/** The switch "Huis en hypotheek meetellen"; every net-worth figure depends on it, so all queries reload. */
+export async function setIncludeHousing(next: boolean): Promise<void> {
+  settings.value = await mutate<Settings>('PATCH', '/api/settings', { includeHousing: next });
+}
+
 export async function toggleHideAmounts(): Promise<void> {
   const next = !document.documentElement.classList.contains('privacy');
   setHideAmountsLocal(next);

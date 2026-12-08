@@ -29,6 +29,7 @@ import { HttpError } from '../http/router.ts';
 import { listAccountSummaries } from './accounts.ts';
 import { buildAlerts } from './alerts.ts';
 import { ACCOUNT_TYPE_ORDER, netWorthAt } from './networth.ts';
+import { netWorthAccountSql } from './settings.ts';
 import { detectRecurring } from './recurring.ts';
 
 export const UNCATEGORIZED_NAME = 'Niet gecategoriseerd';
@@ -438,14 +439,15 @@ export function countUncategorized(db: Db, today: string): number {
 
 /** Oldest snapshot or booked transaction of a net-worth account. */
 function firstNetWorthDate(db: Db): string | null {
+  const included = netWorthAccountSql(db);
   const r = get<{ d: string | null }>(
     db,
     `SELECT MIN(d) AS d FROM (
        SELECT MIN(t.booking_date) AS d FROM transactions t JOIN accounts a ON a.id = t.account_id
-        WHERE a.include_in_net_worth = 1 AND t.status = 'booked'
+        WHERE ${included} AND t.status = 'booked'
        UNION ALL
        SELECT MIN(s.date) FROM balance_snapshots s JOIN accounts a ON a.id = s.account_id
-        WHERE a.include_in_net_worth = 1)`,
+        WHERE ${included})`,
   );
   return r?.d ?? null;
 }

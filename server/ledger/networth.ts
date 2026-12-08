@@ -1,6 +1,7 @@
 // Net worth over time: sum of account balances (see balances.ts) on a set of point dates.
 //
-// Included accounts: include_in_net_worth = 1. Archived accounts are included too, except when their balance
+// Included accounts: include_in_net_worth = 1, minus the woning/hypotheek accounts while the setting
+// "Huis en hypotheek meetellen" is off (settings.ts netWorthAccountSql). Archived accounts are included too, except when their balance
 // is 0 on every point of the requested range. That keeps history correct (a closed account still held money
 // before it was closed) while a closed, empty account does not clutter the legend; dropping an all-zero
 // series never changes a total.
@@ -16,6 +17,7 @@ import { addDays, daysBetween, isValidDate, lastDayOfMonth, monthOf, monthRange 
 import { all, type Db } from '../db/db.ts';
 import { HttpError } from '../http/router.ts';
 import { balanceSeries, firstSnapshot } from './balances.ts';
+import { netWorthAccountSql } from './settings.ts';
 
 export type NetWorthInterval = 'day' | 'week' | 'month';
 
@@ -58,7 +60,7 @@ export function pointDates(from: string, to: string, interval: NetWorthInterval)
 export function netWorthAt(db: Db, dates: string[]): NetWorthReport {
   const accounts = all<{ id: number; name: string; type: AccountType; color: string | null; is_archived: number }>(
     db,
-    `SELECT id, name, type, color, is_archived FROM accounts WHERE include_in_net_worth = 1
+    `SELECT id, name, type, color, is_archived FROM accounts a WHERE ${netWorthAccountSql(db)}
       ORDER BY is_archived, sort_order, id`,
   );
   const firstDates = firstDataDates(db);

@@ -34,17 +34,22 @@ export function groupAccounts(accounts: AccountSummary[]): AccountSection[] {
       .filter((a) => s.types.includes(a.type))
       .sort((x, y) => x.sortOrder - y.sortOrder || x.id - y.id);
     if (items.length === 0) continue;
-    const subtotalCents = items.length >= 2
-      ? items.filter((a) => a.includeInNetWorth).reduce((sum, a) => sum + a.balanceCents, 0)
+    // No subtotal when nothing in the section counts (e.g. only a house and mortgage while those are switched off).
+    const counted = items.filter((a) => a.countsInNetWorth);
+    const subtotalCents = items.length >= 2 && counted.length > 0
+      ? counted.reduce((sum, a) => sum + a.balanceCents, 0)
       : null;
     out.push({ key: s.key, title: items.length >= 2 ? s.plural : s.title, items, subtotalCents });
   }
   return out;
 }
 
-/** Net worth from the account list: every account that counts towards it (archived ones included, like the server). */
+/**
+ * Net worth from the account list: every account that counts towards it (archived ones included, like the server;
+ * woning/hypotheek accounts only while the setting "Huis en hypotheek meetellen" is on).
+ */
 export function netWorthOf(accounts: AccountSummary[]): number {
-  return accounts.filter((a) => a.includeInNetWorth).reduce((sum, a) => sum + a.balanceCents, 0);
+  return accounts.filter((a) => a.countsInNetWorth).reduce((sum, a) => sum + a.balanceCents, 0);
 }
 
 // ---------- identity ----------

@@ -199,16 +199,17 @@ describe('api', () => {
   it('settings: defaults, patch, validation', async () => {
     const d = await get<Settings>(app, '/api/settings');
     assert.equal(d.status, 200);
-    assert.deepEqual(d.body, { displayName: null, monthStartDay: 1, hideAmounts: false });
+    assert.deepEqual(d.body, { displayName: null, monthStartDay: 1, hideAmounts: false, includeHousing: true });
     const p = await patch<Settings>(app, '/api/settings', { hideAmounts: true, displayName: '  Sam  ' });
     assert.equal(p.status, 200);
-    assert.deepEqual(p.body, { displayName: 'Sam', monthStartDay: 1, hideAmounts: true });
+    assert.deepEqual(p.body, { displayName: 'Sam', monthStartDay: 1, hideAmounts: true, includeHousing: true });
     expectError(await patch(app, '/api/settings', { monthStartDay: 31 }), 400);
     expectError(await patch(app, '/api/settings', { hideAmounts: 'ja' }), 400);
+    expectError(await patch(app, '/api/settings', { includeHousing: 'nee' }), 400);
     expectError(await call(app, 'PATCH', '/api/settings', { raw: '{nope', headers: { 'Content-Type': 'application/json' } }), 400);
     expectError(await patch(app, '/api/settings', [1, 2]), 400);
     const again = await get<Settings>(app, '/api/settings');
-    assert.deepEqual(again.body, { displayName: 'Sam', monthStartDay: 1, hideAmounts: true });
+    assert.deepEqual(again.body, { displayName: 'Sam', monthStartDay: 1, hideAmounts: true, includeHousing: true });
   });
 
   it('import rejects empty and unrecognised files with a Dutch 400', async () => {

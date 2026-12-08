@@ -23,7 +23,7 @@ test('createAccount normalises the IBAN, applies defaults and returns the API sh
   const a = createAccount(db, { name: '  Betaalrekening ', type: 'checking', iban: 'nl00 rabo 0123 4567 89' });
   assert.deepEqual(a, {
     id: a.id, name: 'Betaalrekening', type: 'checking', institution: 'Rabobank', iban: 'NL00RABO0123456789', cardLast4: null,
-    portfolioNumber: null, currency: 'EUR', color: null, includeInNetWorth: true, isArchived: false, sortOrder: 0, bankLinked: false, onBudget: true,
+    portfolioNumber: null, currency: 'EUR', color: null, includeInNetWorth: true, isHousing: false, isArchived: false, sortOrder: 0, bankLinked: false, onBudget: true,
   });
   assert.equal(normalizeIban(' nl91 abna 0417 1643 00 '), 'NL91ABNA0417164300');
   assert.equal(normalizeIban('   '), null);

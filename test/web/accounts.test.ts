@@ -12,9 +12,10 @@ function acc(p: Partial<AccountSummary>): AccountSummary {
   seq++;
   return {
     id: seq, name: `Rekening ${seq}`, type: 'checking', institution: 'Rabobank', iban: null, cardLast4: null, portfolioNumber: null,
-    currency: 'EUR', color: null, includeInNetWorth: true, isArchived: false, sortOrder: 0, bankLinked: false, onBudget: true,
+    currency: 'EUR', color: null, includeInNetWorth: true, isHousing: false, isArchived: false, sortOrder: 0, bankLinked: false, onBudget: true,
     balanceCents: 0, balanceDate: null, balanceSource: null, balanceEstimated: false, lastTransactionDate: null,
     transactionCount: 0, staleDays: null, ...p,
+    countsInNetWorth: p.countsInNetWorth ?? p.includeInNetWorth ?? true,
   };
 }
 
@@ -158,4 +159,18 @@ test('bankValue names the bank only when a connection is active', () => {
   assert.equal(bankValue(bank([])), 'Niet gekoppeld');
   assert.equal(bankValue(bank([conn({ status: 'expired' })])), 'Verlopen');
   assert.equal(bankValue(bank([conn({ status: 'revoked' }), conn({ status: 'active', aspspName: 'Rabobank' })])), 'Rabobank');
+});
+
+test('netWorthOf leaves out woning/hypotheek accounts the server marks as not counting', () => {
+  const pay = acc({ balanceCents: 10_000 });
+  const house = acc({ type: 'other', isHousing: true, balanceCents: 40_000_000, countsInNetWorth: false });
+  const mortgage = acc({ type: 'loan', isHousing: true, balanceCents: -30_000_000, countsInNetWorth: false });
+  assert.equal(netWorthOf([pay, house, mortgage]), 10_000);
+  assert.equal(netWorthOf([pay, { ...house, countsInNetWorth: true }, { ...mortgage, countsInNetWorth: true }]), 10_010_000);
+});
+
+test('groupAccounts gives no subtotal when nothing in a section counts towards net worth', () => {
+  const house = acc({ type: 'other', isHousing: true, balanceCents: 40_000_000, countsInNetWorth: false });
+  const mortgage = acc({ type: 'loan', isHousing: true, balanceCents: -30_000_000, countsInNetWorth: false });
+  assert.equal(groupAccounts([house, mortgage])[0].subtotalCents, null);
 });
