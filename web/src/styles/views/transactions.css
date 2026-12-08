@@ -136,6 +136,11 @@ dialog.sheet .sheet-body:has(.cpick-foot) { padding-bottom: 0; }
 .simrev-row > .row > .tile { display: none; }
 .simrev-row:active { background: var(--press); }
 .simrev-foot { margin-top: auto; }
+.simrev-rulecard { padding: 12px 16px; }
+.simrev-rulecard > .simrev-rule { margin: 0; font: var(--t-subhead); }
+.simrev-form { display: flex; flex-direction: column; gap: 12px; }
+.simrev-form .simrev-reset { all: unset; align-self: flex-start; font: var(--t-subhead); color: var(--accent); cursor: pointer; }
+.simrev-form .simrev-reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
 .simrev .list-foot + .simrev-foot { margin-top: 16px; }
 
 /* ---------- transaction sheet (mockup transactie.html) ---------- */

@@ -7,10 +7,11 @@ import {
   createManualTransaction, deleteManualTransaction, getTransaction, patchTransaction, putSplits, queryTransactions, similarInfo,
 } from '../ledger/transactions.ts';
 import { MAX_SPLIT_LINES, MAX_SPLIT_MEMO } from '../ledger/splits.ts';
-import type { ManualTransactionInput, SplitInput, TransactionPatch, TransactionQuery } from '../../shared/types.ts';
+import type { ManualTransactionInput, RuleCondition, SplitInput, TransactionPatch, TransactionQuery } from '../../shared/types.ts';
+import { RULE_FIELDS, RULE_OPERATORS } from './rules.ts';
 import {
   MAX_CENTS, bad, dateRange, has, idParam, notFound, optBool, optNullId, optNullStr, qBool, qDate, qEnum, qId, qInt, qStr,
-  readObject, reqDate, reqInt, reqStr, requireRef, requireRow, type Obj, type Routes,
+  normalizeIban, readObject, reqDate, reqEnum, reqInt, reqStr, requireRef, requireRow, type Obj, type Routes,
 } from './util.ts';
 
 export function parseTransactionQuery(q: URLSearchParams): TransactionQuery {
@@ -57,7 +58,24 @@ export function parseTransactionPatch(o: Obj): TransactionPatch {
     }
     patch.similarIds = v as number[];
   }
+  if (has(o, 'rule') && o.rule !== null) patch.rule = parseRuleCondition(o.rule);
   return patch;
+}
+
+/** An edited rule condition from the review page: field, operator, value and direction (null = both). */
+export function parseRuleCondition(v: unknown): RuleCondition {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) bad('Regel: verwacht een object');
+  const o = v as Obj;
+  const field = reqEnum(o, 'field', 'Veld', RULE_FIELDS);
+  const operator = reqEnum(o, 'operator', 'Vergelijking', RULE_OPERATORS);
+  let value = reqStr(o, 'value', 'Waarde', 200).trim();
+  if (!value) bad('Waarde is verplicht');
+  const direction = o.direction === null || o.direction === undefined ? null : reqEnum(o, 'direction', 'Richting', ['in', 'out'] as const);
+  if (field === 'counterparty_iban' && operator !== 'regex') value = normalizeIban(value);
+  if (operator === 'regex') {
+    try { new RegExp(value, 'i'); } catch { bad('De reguliere expressie is ongeldig'); }
+  }
+  return { field, operator, value, direction };
 }
 
 export function parseManualTransaction(o: Obj): ManualTransactionInput {
@@ -124,6 +142,14 @@ export function registerTransactionRoutes(r: Routes, ctx: AppContext): void {
     const id = idParam(params);
     requireRow(db, 'transactions', id);
     return similarInfo(db, id);
+  });
+
+  // The same list for an edited condition (the review page), so the user sees what the edited rule would match.
+  r.post('/api/transactions/:id/similar', async ({ req, params }) => {
+    const id = idParam(params);
+    requireRow(db, 'transactions', id);
+    const body = await readObject(req);
+    return similarInfo(db, id, has(body, 'rule') && body.rule !== null ? parseRuleCondition(body.rule) : undefined);
   });
 
   r.post('/api/transactions', async ({ req }) => {

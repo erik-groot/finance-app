@@ -4,7 +4,7 @@
 // listed when any of its lines matches, and the income/expense totals sum only the matching lines.
 import { randomUUID } from 'node:crypto';
 import type {
-  ManualTransactionInput, Rule, SimilarResponse, SplitInput, Transaction, TransactionListResponse, TransactionPatch,
+  ManualTransactionInput, Rule, RuleCondition, SimilarResponse, SplitInput, Transaction, TransactionListResponse, TransactionPatch,
   TransactionPatchResponse, TransactionQuery,
 } from '../../shared/types.ts';
 import { isValidDate } from '../../shared/dates.ts';
@@ -262,11 +262,11 @@ export function patchTransaction(db: Db, id: number, patch: TransactionPatch): T
     let rule: Rule | null = null;
     const categoryChanged = hasCategory && newCategoryId !== row.category_id;
     const learn = patch.learn ?? (categoryChanged && newCategoryId !== null);
-    if (hasCategory && learn) rule = learnFromCorrection(db, id, newCategoryId);
+    if (hasCategory && learn) rule = learnFromCorrection(db, id, newCategoryId, newCategoryId !== null ? patch.rule : undefined);
 
     let updatedSimilar = 0;
     if (hasCategory && patch.applyToSimilar) {
-      let ids = similarTransactions(db, id).ids;
+      let ids = similarTransactions(db, id, patch.rule).ids;
       if (patch.similarIds) {
         const picked = new Set(patch.similarIds);
         ids = ids.filter((x) => picked.has(x));
@@ -356,10 +356,10 @@ const SIMILAR_ITEMS_MAX = 500;
  * The other transactions that look like this one (for "ook toepassen op N vergelijkbare" and its review list),
  * and the condition a learned rule would get: field, value and direction.
  */
-export function similarInfo(db: Db, id: number): SimilarResponse {
+export function similarInfo(db: Db, id: number, cond?: RuleCondition): SimilarResponse {
   const row = get<{ amount_cents: number }>(db, 'SELECT amount_cents FROM transactions WHERE id = ?', id);
   if (!row) throw new HttpError(404, 'Transactie niet gevonden');
-  const s = similarTransactions(db, id);
+  const s = similarTransactions(db, id, cond);
   const shown = s.ids.slice(0, SIMILAR_ITEMS_MAX);
   const byId = new Map<number, Transaction>();
   for (let i = 0; i < shown.length; i += 500) {
@@ -367,9 +367,10 @@ export function similarInfo(db: Db, id: number): SimilarResponse {
     const rows = attachSplits(db, all(db, `${TX_SELECT} WHERE t.id IN (${chunk.map(() => '?').join(',')})`, ...chunk).map(rowToTransaction));
     for (const t of rows) byId.set(t.id, t);
   }
-  const direction = s.field === null ? null : row.amount_cents > 0 ? 'in' : row.amount_cents < 0 ? 'out' : null;
+  const direction = cond ? cond.direction : s.field === null ? null : row.amount_cents > 0 ? 'in' : row.amount_cents < 0 ? 'out' : null;
   return {
     count: s.ids.length, field: s.field, value: s.value, direction,
+    operator: cond ? cond.operator : s.field === null ? null : 'equals',
     items: shown.map((x) => byId.get(x)).filter((t): t is Transaction => t !== undefined),
   };
 }

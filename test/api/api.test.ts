@@ -342,6 +342,17 @@ describe('api', () => {
     assert.equal(similar.status, 200);
     assert.ok(similar.body.count >= 1, `similar: ${similar.text}`);
 
+    // An edited condition (the review page) is POSTed and validated.
+    const edited = await post<SimilarResponse>(app, `/api/transactions/${first.id}/similar`, {
+      rule: { field: 'any_text', operator: 'contains', value: 'albert heijn', direction: null },
+    });
+    assert.equal(edited.status, 200, edited.text);
+    assert.equal(edited.body.operator, 'contains');
+    assert.ok(edited.body.items.some((t) => t.id === second.id));
+    expectError(await post(app, `/api/transactions/${first.id}/similar`, { rule: { field: 'nope', operator: 'contains', value: 'x' } }), 400);
+    expectError(await post(app, `/api/transactions/${first.id}/similar`, { rule: { field: 'description', operator: 'contains', value: '  ' } }), 400);
+    expectError(await patch(app, `/api/transactions/${first.id}`, { categoryId: groceriesId, similarIds: ['x'] }), 400);
+
     expectError(await patch(app, `/api/transactions/${first.id}`, { categoryId: 99999 }), 400);
     expectError(await patch(app, `/api/transactions/${first.id}`, { categoryId: 'boodschappen' }), 400);
     expectError(await patch(app, '/api/transactions/999999', { categoryId: groceriesId }), 404);

@@ -147,7 +147,7 @@ describe('patchTransaction', () => {
     run(db, `UPDATE transactions SET rule_id = (SELECT MIN(id) FROM rules), category_source = 'rule', category_id = ? WHERE id = ?`, cat('Boodschappen'), a);
 
     const info = similarInfo(db, a);
-    assert.deepEqual({ ...info, items: info.items.map((t) => t.id) }, { count: 1, field: 'merchant_key', value: 'voorbeeld modelbouw', direction: 'out', items: [b] });
+    assert.deepEqual({ ...info, items: info.items.map((t) => t.id) }, { count: 1, field: 'merchant_key', value: 'voorbeeld modelbouw', direction: 'out', operator: 'equals', items: [b] });
     const res = patchTransaction(db, a, { categoryId: hobby, applyToSimilar: true });
     assert.equal(res.transaction.categoryId, hobby);
     assert.equal(res.transaction.categorySource, 'manual');
@@ -180,6 +180,28 @@ describe('patchTransaction', () => {
 
     const none = patchTransaction(db, b, { categoryId: hobby, learn: false, applyToSimilar: true, similarIds: [] });
     assert.equal(none.updatedSimilar, 0);
+  });
+
+  it('an edited rule condition drives both the learned rule and which rows are similar', () => {
+    const { db, acc, cat } = seeded();
+    const hobby = cat("Hobby's");
+    const a = addTx(db, { accountId: acc, date: '2026-11-01', cents: -1500, description: 'Voorbeeld Modelbouw Utrecht', merchantKey: 'voorbeeld modelbouw utrecht' });
+    const b = addTx(db, { accountId: acc, date: '2026-11-08', cents: -2500, description: 'Voorbeeld Modelbouw Amersfoort', merchantKey: 'voorbeeld modelbouw amersfoort' });
+    const refund = addTx(db, { accountId: acc, date: '2026-11-09', cents: 700, description: 'Voorbeeld Modelbouw retour', merchantKey: 'voorbeeld modelbouw retour' });
+    assert.equal(similarInfo(db, a).count, 0, 'the default (exact shop) matches nothing else');
+
+    const cond = { field: 'merchant_key' as const, operator: 'starts_with' as const, value: 'voorbeeld modelbouw', direction: 'out' as const };
+    const info = similarInfo(db, a, cond);
+    assert.deepEqual(info.items.map((t) => t.id), [b], 'the refund goes the other way');
+    assert.equal(info.operator, 'starts_with');
+
+    const res = patchTransaction(db, a, { categoryId: hobby, learn: true, applyToSimilar: true, similarIds: [b, refund], rule: cond });
+    assert.equal(res.updatedSimilar, 1);
+    assert.equal(res.rule?.operator, 'starts_with');
+    assert.equal(res.rule?.value, 'voorbeeld modelbouw');
+    assert.equal(res.rule?.direction, 'out');
+    assert.equal(getTransaction(db, b).ruleId, res.rule?.id);
+    assert.equal(getTransaction(db, refund).categoryId, null);
   });
 
   it('learn: false does not create a rule; an unchanged category does not learn by default', () => {

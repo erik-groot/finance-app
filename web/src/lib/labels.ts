@@ -59,15 +59,19 @@ export const RULE_FIELD_LABELS: Record<RuleField, string> = {
   any_text: 'Alle tekst',
 };
 
+const COND_OPERATOR_WORDS: Record<RuleOperator, string> = { equals: 'is', contains: 'bevat', starts_with: 'begint met', regex: 'voldoet aan' };
+
 /**
- * The condition of the rule "Onthoud" would make, in words: "IBAN tegenpartij is NL91 ABNA 0417 1643 00 · alleen
- * afschrijvingen". Null when there is no identifier to key a rule on.
+ * A rule condition in words: "IBAN tegenpartij is NL91 ABNA 0417 1643 00 · alleen afschrijvingen".
+ * Null when there is no field or value (no identifier to key a rule on).
  */
-export function learnedRuleText(field: RuleField | null, value: string | null, direction: 'in' | 'out' | null): string | null {
+export function learnedRuleText(
+  field: RuleField | null, operator: RuleOperator | null, value: string | null, direction: 'in' | 'out' | null,
+): string | null {
   if (!field || !value) return null;
-  const shown = field === 'counterparty_iban' ? fmtIban(value) : value;
+  const shown = field === 'counterparty_iban' && operator !== 'regex' ? fmtIban(value) : value;
   const dir = direction === 'in' ? ' · alleen bijschrijvingen' : direction === 'out' ? ' · alleen afschrijvingen' : '';
-  return `${RULE_FIELD_LABELS[field]} is ${shown}${dir}`;
+  return `${RULE_FIELD_LABELS[field]} ${COND_OPERATOR_WORDS[operator ?? 'equals']} ${shown}${dir}`;
 }
 
 export const RULE_OPERATOR_LABELS: Record<RuleOperator, string> = {
