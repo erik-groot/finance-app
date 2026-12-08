@@ -109,7 +109,7 @@ describe('migration 004: category ids are never reused', () => {
     }
     const fresh = testDb();
     assert.match(get<{ sql: string }>(fresh, "SELECT sql FROM sqlite_master WHERE name = 'categories'")!.sql, /AUTOINCREMENT/);
-    assert.deepEqual(all(fresh, 'SELECT version FROM schema_migrations ORDER BY version').map((r) => r.version).at(-1), '004_category_ids.sql');
+    assert.ok(all(fresh, 'SELECT version FROM schema_migrations ORDER BY version').map((r) => r.version).includes('004_category_ids.sql'));
   });
 
   it('a migration that needs foreign keys off refuses to run inside a transaction', () => {
@@ -129,5 +129,18 @@ describe('migration 004: category ids are never reused', () => {
     const c = run(db, "INSERT INTO categories (group_id, name) VALUES (1, 'Vakantie')").lastInsertRowid;
     assert.ok(c > b, `new id ${c} must be above the deleted ${b}`);
     assert.ok(a < b);
+  });
+});
+
+describe('migration 005: woning/hypotheek flag', () => {
+  it('marks existing loans named "Hypotheek…" and nothing else', () => {
+    const db = db003(new DatabaseSync(':memory:'));
+    const add = (name: string, type: string) => run(db, 'INSERT INTO accounts (name, type) VALUES (?, ?)', name, type);
+    add('Hypotheekdeel 1', 'loan');
+    add('Hypotheek (oud)', 'other');
+    add('Studieschuld', 'loan');
+    migrate(db);
+    const rows = all<{ name: string; is_housing: number }>(db, 'SELECT name, is_housing FROM accounts ORDER BY id');
+    assert.deepEqual(rows.map((r) => [r.name, Number(r.is_housing)]), [['Hypotheekdeel 1', 1], ['Hypotheek (oud)', 0], ['Studieschuld', 0]]);
   });
 });

@@ -56,6 +56,8 @@ export function parseAccountInput(o: Obj, partial: boolean, currentIban: string 
 
   const inc = optBool(o, 'includeInNetWorth', 'Meetellen in vermogen');
   if (inc !== undefined) out.includeInNetWorth = inc;
+  const housing = optBool(o, 'isHousing', 'Woning of hypotheek');
+  if (housing !== undefined) out.isHousing = housing;
   const arch = optBool(o, 'isArchived', 'Gearchiveerd');
   if (arch !== undefined) out.isArchived = arch;
   const onBudget = optBool(o, 'onBudget', 'Meetellen in het budget');

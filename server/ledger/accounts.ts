@@ -5,6 +5,7 @@ import { all, get, nowIso, run, type Db, type SqlParam } from '../db/db.ts';
 import { ACCOUNT_COLUMNS, rowToAccount, rowToSnapshot } from '../db/mappers.ts';
 import { HttpError } from '../http/router.ts';
 import { balanceOn, SNAPSHOT_PRIORITY_SQL } from './balances.ts';
+import { readSettings } from './settings.ts';
 
 export const ACCOUNT_TYPES: readonly AccountType[] = ['checking', 'savings', 'credit_card', 'investment', 'cash', 'loan', 'other'];
 
@@ -32,10 +33,10 @@ export function createAccount(db: Db, input: AccountInput): Account {
   try {
     const id = run(
       db,
-      `INSERT INTO accounts (name, type, institution, iban, card_last4, portfolio_number, color, include_in_net_worth, is_archived, sort_order, on_budget)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO accounts (name, type, institution, iban, card_last4, portfolio_number, color, include_in_net_worth, is_housing, is_archived, sort_order, on_budget)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       v.name!, v.type!, v.institution ?? 'Rabobank', v.iban ?? null, v.card_last4 ?? null, v.portfolio_number ?? null,
-      v.color ?? null, v.include_in_net_worth ?? 1, v.is_archived ?? 0, v.sort_order ?? 0, v.on_budget ?? defaultOnBudget(v.type!),
+      v.color ?? null, v.include_in_net_worth ?? 1, v.is_housing ?? 0, v.is_archived ?? 0, v.sort_order ?? 0, v.on_budget ?? defaultOnBudget(v.type!),
     ).lastInsertRowid;
     return getAccount(db, id);
   } catch (err) {
@@ -86,6 +87,7 @@ export function listAccountSummaries(db: Db, today: string): AccountSummary[] {
      FROM accounts a ${ACCOUNT_ORDER}`,
     today, today,
   );
+  const { includeHousing } = readSettings(db);
   return rows.map((r) => {
     const account = rowToAccount(r);
     const bp = balanceOn(db, account.id, today);
@@ -97,6 +99,7 @@ export function listAccountSummaries(db: Db, today: string): AccountSummary[] {
     const noData = bp.asOf === null && bp.cents === 0;
     return {
       ...account,
+      countsInNetWorth: account.includeInNetWorth && (includeHousing || !account.isHousing),
       balanceCents: bp.cents,
       balanceDate: bp.asOf,
       balanceSource: noData ? null : bp.source,
@@ -160,6 +163,7 @@ interface ValidatedFields {
   portfolio_number?: string | null;
   color?: string | null;
   include_in_net_worth?: number;
+  is_housing?: number;
   is_archived?: number;
   sort_order?: number;
   on_budget?: number;
@@ -219,6 +223,7 @@ function validateAccountFields(input: Record<string, unknown>, creating: boolean
     out.color = color;
   }
   if (has('includeInNetWorth')) out.include_in_net_worth = boolParam(input.includeInNetWorth, 'Ongeldige waarde voor "meetellen in vermogen"');
+  if (has('isHousing')) out.is_housing = boolParam(input.isHousing, 'Ongeldige waarde voor "woning of hypotheek"');
   if (has('isArchived')) out.is_archived = boolParam(input.isArchived, 'Ongeldige waarde voor "gearchiveerd"');
   // Changing it is allowed at any time: the budget is recomputed from the transactions on every read.
   if (has('onBudget')) out.on_budget = boolParam(input.onBudget, 'Ongeldige waarde voor "meetellen in het budget"');

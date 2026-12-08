@@ -24,6 +24,7 @@ export interface Account {
   currency: string;
   color: string | null;
   includeInNetWorth: boolean;
+  isHousing: boolean;  // woning/hypotheek: left out of net worth together when Settings.includeHousing is off
   isArchived: boolean;
   sortOrder: number;
   bankLinked: boolean; // true when an active Enable Banking connection feeds this account
@@ -31,6 +32,7 @@ export interface Account {
 }
 
 export interface AccountSummary extends Account {
+  countsInNetWorth: boolean;       // includeInNetWorth, and not a woning/hypotheek account while those are switched off
   balanceCents: number;
   balanceDate: string | null;      // date the balance refers to
   balanceSource: SnapshotSource | 'derived' | null; // 'derived' = computed from transactions
@@ -243,6 +245,7 @@ export interface AccountInput {
   portfolioNumber?: string | null;
   color?: string | null;
   includeInNetWorth?: boolean;
+  isHousing?: boolean;
   isArchived?: boolean;
   sortOrder?: number;
   onBudget?: boolean;
@@ -508,6 +511,7 @@ export interface Settings {
   displayName: string | null;
   monthStartDay: number;           // 1 = calendar month (default). Salary-based months later.
   hideAmounts: boolean;            // privacy blur in UI
+  includeHousing: boolean;         // count accounts marked as woning/hypotheek (Account.isHousing) in net worth
 }
 // POST /api/backup -> { file: string; sizeBytes: number }
 // GET /api/export/transactions.csv -> text/csv

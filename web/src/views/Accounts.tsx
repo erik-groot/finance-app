@@ -149,7 +149,7 @@ export function AccountRow(props: { a: AccountSummary }): JSX.Element {
         <span class="row-meta">
           {meta.lead}
           {meta.mask && <> <span class="mask amt">{meta.mask}</span></>}
-          {!a.includeInNetWorth && ' · niet in vermogen'}
+          {!a.countsInNetWorth && ' · niet in vermogen'}
         </span>
       </span>
       <span class="row-trail">
@@ -268,6 +268,7 @@ export function AccountForm(props: {
   const [portfolio, setPortfolio] = useState(a?.portfolioNumber ?? '');
   const [color, setColor] = useState<string | null>(a?.color ?? null);
   const [inNetWorth, setInNetWorth] = useState(a?.includeInNetWorth ?? true);
+  const [housing, setHousing] = useState(a?.isHousing ?? false);
   const [archived, setArchived] = useState(a?.isArchived ?? false);
   const [onBudget, setOnBudget] = useState(props.onBudget ?? true);
   const [busy, setBusy] = useState(false);
@@ -288,6 +289,7 @@ export function AccountForm(props: {
       portfolioNumber: type === 'investment' ? portfolio.trim() || null : a?.portfolioNumber ?? null,
       color,
       includeInNetWorth: inNetWorth,
+      isHousing: type === 'loan' || type === 'other' ? housing : false,
       isArchived: archived,
       ...(props.onBudget !== undefined ? { onBudget } : {}),
     };
@@ -329,6 +331,14 @@ export function AccountForm(props: {
       </div>
       <section class="card form-list">
         <Toggle checked={inNetWorth} onChange={setInNetWorth} label="Meetellen in vermogen" />
+        {(type === 'loan' || type === 'other') && (
+          <Toggle
+            checked={housing}
+            onChange={setHousing}
+            label="Woning of hypotheek"
+            hint="Huis, hypotheekdeel of bouwdepot: met één schakelaar onder Meer samen uit je vermogen te laten"
+          />
+        )}
         {props.onBudget !== undefined && (
           <Toggle
             checked={onBudget}

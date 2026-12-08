@@ -6,16 +6,17 @@ export function testDb(): Db {
   return openMemoryDb();
 }
 
-export function addAccount(db: Db, a: { name?: string; type?: AccountType; iban?: string | null; cardLast4?: string | null; portfolioNumber?: string | null; includeInNetWorth?: boolean } = {}): number {
+export function addAccount(db: Db, a: { name?: string; type?: AccountType; iban?: string | null; cardLast4?: string | null; portfolioNumber?: string | null; includeInNetWorth?: boolean; isHousing?: boolean } = {}): number {
   return run(
     db,
-    `INSERT INTO accounts (name, type, iban, card_last4, portfolio_number, include_in_net_worth) VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO accounts (name, type, iban, card_last4, portfolio_number, include_in_net_worth, is_housing) VALUES (?, ?, ?, ?, ?, ?, ?)`,
     a.name ?? 'Test rekening',
     a.type ?? 'checking',
     a.iban ?? null,
     a.cardLast4 ?? null,
     a.portfolioNumber ?? null,
     a.includeInNetWorth === false ? 0 : 1,
+    a.isHousing ? 1 : 0,
   ).lastInsertRowid;
 }
 

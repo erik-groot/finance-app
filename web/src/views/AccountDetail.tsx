@@ -170,8 +170,8 @@ function BalanceCard(props: { a: AccountSummary }): JSX.Element {
   // closes (the API adds today as the last point), so salary days do not turn a year into a sawtooth.
   const interval = range === '3M' ? 'day' : range === '6M' ? 'week' : 'month';
   // Net worth only covers accounts that count towards it; otherwise derive a step line from snapshots.
-  const nw = useQuery<NetWorthReport>(a.includeInNetWorth ? apiPath('/api/reports/networth', { from, to: t, interval }) : null);
-  const snaps = useQuery<BalanceSnapshot[]>(a.includeInNetWorth ? null : `/api/accounts/${a.id}/snapshots`);
+  const nw = useQuery<NetWorthReport>(a.countsInNetWorth ? apiPath('/api/reports/networth', { from, to: t, interval }) : null);
+  const snaps = useQuery<BalanceSnapshot[]>(a.countsInNetWorth ? null : `/api/accounts/${a.id}/snapshots`);
   const stale = staleLabel(a.staleDays, a.type === 'checking' && a.bankLinked ? 2 : 7);
   const isCard = a.type === 'credit_card';
   const metaLine = [
@@ -181,7 +181,7 @@ function BalanceCard(props: { a: AccountSummary }): JSX.Element {
   ].filter(Boolean).join(' · ');
 
   const series = useMemo(() => {
-    if (a.includeInNetWorth) {
+    if (a.countsInNetWorth) {
       if (!nw.data) return null;
       const key = String(a.id);
       let pts = nw.data.points.map((p) => ({ date: p.date, v: p.byAccount[key] }));
@@ -203,13 +203,14 @@ function BalanceCard(props: { a: AccountSummary }): JSX.Element {
     const values = sorted.map((s) => s.balanceCents);
     if (dates.length > 0 && dates[dates.length - 1] < t) { dates.push(t); values.push(values[values.length - 1]); }
     return { dates, values };
-  }, [nw.data, snaps.data, a.id, a.includeInNetWorth, from, t]);
+  }, [nw.data, snaps.data, a.id, a.countsInNetWorth, from, t]);
 
   const error = nw.error ?? snaps.error;
   // What is special about this account, as one line inside the balance card (not a lone caption under it).
   const flags = [
     a.bankLinked && 'Gekoppeld aan je bank',
-    !a.includeInNetWorth && 'Niet in vermogen',
+    a.isHousing && 'Woning of hypotheek',
+    !a.countsInNetWorth && 'Niet in vermogen',
     !a.onBudget && 'Buiten budget',
     a.isArchived && 'Gearchiveerd',
   ].filter(Boolean) as string[];

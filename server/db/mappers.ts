@@ -7,7 +7,7 @@ import { bool } from './db.ts';
 type R = Record<string, any>;
 
 export const ACCOUNT_COLUMNS = `a.id, a.name, a.type, a.institution, a.iban, a.card_last4, a.portfolio_number, a.currency, a.color,
-  a.include_in_net_worth, a.is_archived, a.sort_order, a.eb_connection_id, a.on_budget,
+  a.include_in_net_worth, a.is_housing, a.is_archived, a.sort_order, a.eb_connection_id, a.on_budget,
   (SELECT COUNT(*) FROM bank_connections bc WHERE bc.id = a.eb_connection_id AND bc.status = 'active') AS bank_linked`;
 
 export function rowToAccount(r: R): Account {
@@ -22,6 +22,7 @@ export function rowToAccount(r: R): Account {
     currency: r.currency,
     color: r.color ?? null,
     includeInNetWorth: bool(r.include_in_net_worth),
+    isHousing: r.is_housing === undefined ? false : bool(r.is_housing),
     isArchived: bool(r.is_archived),
     sortOrder: r.sort_order ?? 0,
     bankLinked: Number(r.bank_linked ?? 0) > 0,
