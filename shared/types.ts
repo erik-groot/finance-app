@@ -442,6 +442,41 @@ export interface Position {
 // POST /api/investments/prices ({ isin, date, price }) -> { ok: true }   (manual price)
 // POST /api/investments/refresh -> { updated: number; errors: string[] }  (fetch prices + write computed snapshots)
 
+// Allocation: how an investment account is spread over the world equity market, against a target (shared/allocation.ts).
+/** The part of the world equity market a fund covers. Funds in the same segment count together. */
+export type MarketSegment = 'world' | 'emerging_markets' | 'world_small_cap';
+/**
+ * Which market capitalisations the market target follows: 'nt' = the Northern Trust screened index funds (index
+ * minus the companies their ESG screens exclude), 'msci' = the plain MSCI indices.
+ */
+export type MarketBasis = 'nt' | 'msci';
+export interface AllocationConfig {
+  /** 'market' = follow the fetched market weights; 'manual' = the user's own percentages. */
+  mode: 'market' | 'manual';
+  basis: MarketBasis;
+  /** Own target per segment in percent (mode 'manual'); null until the user entered them. */
+  manual: Record<MarketSegment, number> | null;
+}
+/** Market capitalisations read from marketcaps.site (USD millions; only their ratios are used). */
+export interface MarketWeights {
+  sourceUrl: string;
+  fetchedAt: string;                 // ISO timestamp of the successful fetch
+  dataDate: string | null;           // date of the index data on the page ('YYYY-MM-DD')
+  caps: Record<MarketBasis, Record<MarketSegment, number>>;
+}
+export interface AllocationResponse {
+  config: AllocationConfig;
+  /** Last successfully fetched market weights; null before the first successful fetch. */
+  market: MarketWeights | null;
+  /** Why the latest fetch failed (the previous weights stay in use); null when it succeeded. */
+  marketError: string | null;
+  /** Segment per ISIN: the user's choice, else the built-in list of known funds. ISINs without one are left out. */
+  segments: Record<string, MarketSegment>;
+}
+// GET /api/investments/allocation -> AllocationResponse
+// PATCH /api/investments/allocation ({ mode?, basis?, manual?, segments?: Record<isin, MarketSegment | null> }) -> AllocationResponse
+// POST /api/investments/allocation/refresh -> AllocationResponse   (fetch the market weights now)
+
 // ---------- Settings / maintenance ----------
 // GET /api/settings -> Settings ; PATCH /api/settings (Partial<Settings>) -> Settings
 export interface Settings {

@@ -1,8 +1,10 @@
 // Timer-based scheduler: bank sync at config.syncTimes (local wall-clock time) and the investment price
-// refresh on weekdays at 18:30. One timer, re-armed after each tick and at most an hour ahead, so clock
+// refresh on weekdays at 18:30, followed by the market weights for the allocation (at most once a day, and only
+// when a held fund uses them). One timer, re-armed after each tick and at most an hour ahead, so clock
 // changes and sleep are picked up. Timer callbacks never throw.
 import type { AppContext } from '../app.ts';
 import { get } from '../db/db.ts';
+import { allocationInUse, refreshMarketWeights, SCHEDULED_MAX_AGE_MS } from '../investments/allocation.ts';
 import { refreshPrices } from '../investments/positions.ts';
 import { bankConfigured } from './context.ts';
 import { syncAll } from './sync.ts';
@@ -20,6 +22,7 @@ export interface SchedulerOptions {
   /** Job overrides (tests). */
   runSync?: () => Promise<unknown>;
   runPrices?: () => Promise<unknown>;
+  runWeights?: () => Promise<unknown>;
 }
 
 export function startScheduler(ctx: AppContext, opts: SchedulerOptions = {}): () => void {
@@ -42,6 +45,12 @@ export function startScheduler(ctx: AppContext, opts: SchedulerOptions = {}): ()
     if (!get(db, `SELECT 1 AS x FROM positions p JOIN securities s ON s.id = p.security_id WHERE s.price_source = 'euronext' AND p.quantity > 0 LIMIT 1`)) return;
     const r = await refreshPrices(ctx);
     console.log(`[investments] price refresh: ${r.updated} updated${r.errors.length ? `, ${r.errors.length} problem(s): ${r.errors.join(' | ')}` : ''}`);
+  });
+  const weightsJob = opts.runWeights ?? (async () => {
+    if (!allocationInUse(db)) return;
+    const r = await refreshMarketWeights(ctx, { maxAgeMs: SCHEDULED_MAX_AGE_MS });
+    if (r.fetched) console.log('[investments] market weights refreshed');
+    else if (r.error) console.log(`[investments] market weights not refreshed: ${r.error}`);
   });
 
   let stopped = false;
@@ -82,6 +91,7 @@ export function startScheduler(ctx: AppContext, opts: SchedulerOptions = {}): ()
       if (nextPrices && t.getTime() >= nextPrices.getTime()) {
         nextPrices = nextRunAt([PRICE_REFRESH_TIME], config.timeZone, t, { weekdaysOnly: true });
         await runJob('price refresh', priceJob);
+        await runJob('market weights', weightsJob);
       }
     } catch (err) {
       console.error('[scheduler] tick failed', err);

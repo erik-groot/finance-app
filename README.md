@@ -12,7 +12,7 @@ Een persoonlijke financiën-app die thuis op je eigen Mac mini draait. Al je Rab
 - **Rekeningen**: betaalrekening, spaarrekening, creditcard, beleggingsrekening, contant geld en leningen. Saldi worden berekend of handmatig ingevuld.
 - **Automatische bankkoppeling** voor je Rabobank-betaalrekening via Enable Banking (PSD2): drie keer per dag, plus een knop "Nu verversen".
 - **Importeren** van Rabobank-exports (betaal- en spaarrekening, creditcard, beleggen) en CAMT.053. Hetzelfde bestand twee keer importeren is geen probleem: dubbele transacties worden herkend.
-- **Beleggingen**: posities per fonds, dagelijkse koersen (Euronext, en voor niet-genoteerde fondsen de dagwaarde via FT Markets) en handmatige waarderingen.
+- **Beleggingen**: posities per fonds, dagelijkse koersen (Euronext, en voor niet-genoteerde fondsen de dagwaarde via FT Markets) en handmatige waarderingen. Heb je wereldwijde indexfondsen (wereld, opkomende markten, small caps), dan zie je je verdeling naast het marktgewicht en rekent de app uit hoeveel je van elk fonds bijkoopt om weer op koers te komen, zonder te verkopen.
 - **Backups**: elke nacht automatisch, plus een export van al je transacties als CSV (opent in Excel en Numbers).
 
 ## Snel starten
@@ -84,6 +84,12 @@ De export bevat geen saldo. Leg na de eerste import één keer het **openstaande
 
 Vul daarnaast in de app je posities in (fonds en aantal), of vul de waarde van je beleggingsrekening af en toe handmatig in. De app haalt elke werkdag de koers op: de slotkoers van Euronext, en voor fondsen zonder beursnotering (zoals indexfondsen die je via de bank tegen dagwaarde koopt) de dagwaarde via FT Markets.
 
+### Verdeling en bijkopen
+
+Heeft een beleggingsrekening twee of meer posities, dan staat onder de posities het blok **Verdeling**. Daar zie je per fonds welk deel van je portefeuille het nu is en welk deel het volgens de markt zou moeten zijn. Vul een bedrag in en de app verdeelt het over je fondsen: eerst naar het fonds dat het verst onder zijn doel zit, en nooit naar een fonds dat al te zwaar weegt. Je hoeft dus niets te verkopen. De knop **Precies op doel** vult het kleinste bedrag in waarmee alle fondsen weer exact op hun doel uitkomen.
+
+De marktgewichten komen van [marketcaps.site](https://www.marketcaps.site/), dat ze elke maand afleidt uit de marktkapitalisatie in de factsheets van MSCI. De app haalt ze één keer per werkdag op. Via **Instellen** kies je of je de gewichten van de Northern Trust-fondsen volgt (gecorrigeerd voor de bedrijven die deze fondsen uitsluiten) of die van de kale MSCI-indices, of vul je je eigen percentages in. Daar geef je ook per fonds aan bij welk deel van de markt het hoort. De bekende Northern Trust-fondsen herkent de app zelf.
+
 ## Bankkoppeling
 
 De betaalrekening wordt automatisch bijgewerkt via [Enable Banking](https://enablebanking.com), gratis voor persoonlijk gebruik. Eenmalig instellen kost ongeveer een kwartier. Daarna haalt de app drie keer per dag je nieuwe transacties en saldo op, en kun je zelf op **Nu verversen** tikken. Elke 180 dagen vraagt de bank je de koppeling te vernieuwen. De app waarschuwt je twee weken van tevoren.
@@ -102,7 +108,7 @@ Terugzetten staat in [docs/SETUP.md](docs/SETUP.md#backups).
 
 - Al je gegevens staan in één bestand op je Mac mini (`data/finance.db`). Er is geen account, geen cloud en geen tracking.
 - De app is alleen bereikbaar via je eigen Tailscale-netwerk. Wie de app gebruikt, wordt herkend aan zijn Tailscale-login. Met `ALLOWED_LOGINS` in `.env` beperk je de toegang tot specifieke accounts.
-- De app praat alleen met Enable Banking (om je banktransacties op te halen) en met Euronext en FT Markets (om koersen op te halen; daarbij gaan alleen fondscodes mee).
+- De app praat alleen met Enable Banking (om je banktransacties op te halen), met Euronext en FT Markets (om koersen op te halen; daarbij gaan alleen fondscodes mee) en met marketcaps.site (om de marktgewichten op te halen; de app leest alleen de openbare pagina en stuurt niets van jou mee).
 - **Deze repository is openbaar.** Zet nooit `.env`, de map `data/` of je `.pem`-sleutel in git. Ze staan in `.gitignore`. Controleer dat zo blijft voordat je iets commit.
 
 ## Ontwikkelen

@@ -10,6 +10,8 @@ import { registerRoutes } from './api/index.ts';
 export interface AppContext {
   db: Db;
   config: Config;
+  /** Replaces the global fetch for calls to outside services (tests). */
+  fetchImpl?: typeof fetch;
 }
 
 /** Built PWA. DIST_DIR overrides it for dev checks against an alternative build (see scripts/build.ts). */
