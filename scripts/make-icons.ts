@@ -1,6 +1,7 @@
 // Draws the app icon set into web/public/icons/ with pure Node (zlib + a tiny PNG encoder).
-// Design: a rounded square in the accent teal (soft diagonal gradient) with a white rising chart
-// line, a translucent area beneath it and an end dot. Anti-aliased by supersampling.
+// Design ("Grafiet-lijn", Grafiet & Papier): a rounded square in the graphite of the hero slab (soft
+// vertical gradient, lighter at the top) with a cream rising chart line, a cream wash beneath it
+// that fades out, and an end dot. Anti-aliased by supersampling.
 //
 // Usage: node scripts/make-icons.ts            (writes all icons)
 import { deflateSync, crc32 } from 'node:zlib';
@@ -27,8 +28,9 @@ export const ICON_FILES = [...ICON_SPECS.map((s) => s.file), 'favicon.svg'];
 const LINE: Array<[number, number]> = [[0.2, 0.64], [0.39, 0.46], [0.53, 0.56], [0.8, 0.3]];
 const AREA_BOTTOM = 0.76;
 const DOT_R = 0.056;
-const C0 = [0x13, 0xa0, 0x92]; // gradient top-left
-const C1 = [0x0b, 0x5c, 0x56]; // gradient bottom-right
+const C0 = [0x3a, 0x38, 0x33]; // gradient top (slab --gr-top, a touch lighter)
+const C1 = [0x2a, 0x29, 0x26]; // gradient bottom (slab --gr)
+const CREAM = [0xf5, 0xf2, 0xec]; // --on-gr
 
 function variantParams(variant: Variant): { radius: number; glyphScale: number; stroke: number; opaque: boolean } {
   switch (variant) {
@@ -87,8 +89,8 @@ export function renderIcon(size: number, variant: Variant): Uint8Array {
           const v = (py + (sy + 0.5) / ss) / size;
           if (radius > 0 && sdRoundRect(u, v, radius) > 0) continue;
           covered++;
-          // Background gradient along the diagonal
-          const t = Math.max(0, Math.min(1, (u + v) / 2));
+          // Background gradient, top to bottom
+          const t = Math.max(0, Math.min(1, v));
           let cr = C0[0] + (C1[0] - C0[0]) * t;
           let cg = C0[1] + (C1[1] - C0[1]) * t;
           let cb = C0[2] + (C1[2] - C0[2]) * t;
@@ -100,13 +102,13 @@ export function renderIcon(size: number, variant: Variant): Uint8Array {
             d = Math.min(d, distToSegment(gx, gy, LINE[i][0], LINE[i][1], LINE[i + 1][0], LINE[i + 1][1]));
           }
           if (d <= half || Math.hypot(gx - ex, gy - ey) <= DOT_R) {
-            cr = 255; cg = 255; cb = 255;
+            [cr, cg, cb] = CREAM;
           } else if (insidePolygon(gx, gy, AREA_POLY)) {
-            // Area wash fades towards the bottom
-            const fade = 0.22 * (1 - Math.max(0, Math.min(1, (gy - 0.3) / (AREA_BOTTOM - 0.3))) * 0.6);
-            cr += (255 - cr) * fade;
-            cg += (255 - cg) * fade;
-            cb += (255 - cb) * fade;
+            // Cream wash fades out towards the bottom
+            const fade = 0.2 * (1 - Math.max(0, Math.min(1, (gy - 0.3) / (AREA_BOTTOM - 0.3))));
+            cr += (CREAM[0] - cr) * fade;
+            cg += (CREAM[1] - cg) * fade;
+            cb += (CREAM[2] - cb) * fade;
           }
           r += cr; g += cg; b += cb;
         }
@@ -197,13 +199,13 @@ export function faviconSvg(): string {
   const hex = (c: number[]) => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${hex(C0)}"/><stop offset="1" stop-color="${hex(C1)}"/></linearGradient>
-    <linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity=".09"/></linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hex(C0)}"/><stop offset="1" stop-color="${hex(C1)}"/></linearGradient>
+    <linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hex(CREAM)}" stop-opacity=".2"/><stop offset="1" stop-color="${hex(CREAM)}" stop-opacity="0"/></linearGradient>
   </defs>
   <rect width="64" height="64" rx="${s(0.22)}" fill="url(#g)"/>
   <path d="${area}" fill="url(#a)"/>
-  <polyline points="${pts}" fill="none" stroke="#fff" stroke-width="${s(0.085)}" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="${s(ex)}" cy="${s(ey)}" r="${s(DOT_R)}" fill="#fff"/>
+  <polyline points="${pts}" fill="none" stroke="${hex(CREAM)}" stroke-width="${s(0.085)}" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="${s(ex)}" cy="${s(ey)}" r="${s(DOT_R)}" fill="${hex(CREAM)}"/>
 </svg>
 `;
 }

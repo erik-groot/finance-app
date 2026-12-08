@@ -87,7 +87,7 @@ test('the maskable glyph stays inside the 80% safe-zone circle', () => {
   const size = 96;
   const px = renderIcon(size, 'maskable');
   const bg = (x: number, y: number) => {
-    // White-ish glyph pixels have all channels high; the teal background never does.
+    // Cream glyph pixels have all channels high; the graphite background never does.
     const o = (y * size + x) * 4;
     return px[o] < 200 || px[o + 1] < 200 || px[o + 2] < 200;
   };
