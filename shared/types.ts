@@ -283,6 +283,23 @@ export interface TransactionPatch {
   payee?: string | null;
   learn?: boolean;                 // default true when categoryId changes: create/update a learned rule
   applyToSimilar?: boolean;        // also re-categorise similar transactions (not manually categorised ones)
+  /**
+   * With applyToSimilar: only these of the similar transactions (the ones the user ticked in the review).
+   * Ids that are not (or no longer) similar are ignored. Absent: all similar transactions.
+   */
+  similarIds?: number[];
+  /**
+   * The rule condition as the user edited it in the review. Used for "learn" (the learned rule gets this condition)
+   * and for which transactions count as similar. Absent: the strongest identifier, 'equals', the row's direction.
+   */
+  rule?: RuleCondition;
+}
+/** The matching part of a rule (no action): what "Onthoud" learns and what "vergelijkbaar" means. */
+export interface RuleCondition {
+  field: RuleField;
+  operator: RuleOperator;
+  value: string;
+  direction: 'in' | 'out' | null;
 }
 export interface TransactionPatchResponse {
   transaction: Transaction;
@@ -295,8 +312,16 @@ export interface TransactionPatchResponse {
    */
   ruleSkipped?: 'invalid-template' | 'no-identifier' | null;
 }
-// GET /api/transactions/:id/similar -> { count: number; field: RuleField | null; value: string | null }
-export interface SimilarResponse { count: number; field: RuleField | null; value: string | null }
+// GET /api/transactions/:id/similar (POST with { rule: RuleCondition } for an edited condition): the transactions "apply to similar" would change (newest first, at most
+// 500 in items; count is the full number), and the condition a learned rule would get.
+export interface SimilarResponse {
+  count: number;
+  field: RuleField | null;
+  value: string | null;
+  direction: 'in' | 'out' | null;
+  operator: RuleOperator | null;   // 'equals' for the default condition
+  items: Transaction[];
+}
 
 // POST /api/transactions (manual cash transaction) -> Transaction
 export interface ManualTransactionInput {

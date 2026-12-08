@@ -3,6 +3,7 @@ import type {
   AccountType, BankConnection, CategoryKind, ImportFormat, RecurringItem, RuleField, RuleOperator, RuleOrigin,
   SnapshotSource, SyncRunInfo, TxSource,
 } from '../../../shared/types.ts';
+import { fmtIban } from './format.ts';
 
 export const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
   checking: 'Betaalrekening',
@@ -57,6 +58,21 @@ export const RULE_FIELD_LABELS: Record<RuleField, string> = {
   description: 'Omschrijving',
   any_text: 'Alle tekst',
 };
+
+const COND_OPERATOR_WORDS: Record<RuleOperator, string> = { equals: 'is', contains: 'bevat', starts_with: 'begint met', regex: 'voldoet aan' };
+
+/**
+ * A rule condition in words: "IBAN tegenpartij is NL91 ABNA 0417 1643 00 · alleen afschrijvingen".
+ * Null when there is no field or value (no identifier to key a rule on).
+ */
+export function learnedRuleText(
+  field: RuleField | null, operator: RuleOperator | null, value: string | null, direction: 'in' | 'out' | null,
+): string | null {
+  if (!field || !value) return null;
+  const shown = field === 'counterparty_iban' && operator !== 'regex' ? fmtIban(value) : value;
+  const dir = direction === 'in' ? ' · alleen bijschrijvingen' : direction === 'out' ? ' · alleen afschrijvingen' : '';
+  return `${RULE_FIELD_LABELS[field]} ${COND_OPERATOR_WORDS[operator ?? 'equals']} ${shown}${dir}`;
+}
 
 export const RULE_OPERATOR_LABELS: Record<RuleOperator, string> = {
   equals: 'is gelijk aan',

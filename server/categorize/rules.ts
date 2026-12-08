@@ -1,5 +1,5 @@
 // Rules engine: matching, applying rules to transactions, and learning from manual corrections.
-import type { Rule, RuleField, RuleOperator, RuleOrigin, RuleSplitLine } from '../../shared/types.ts';
+import type { Rule, RuleCondition, RuleField, RuleOperator, RuleOrigin, RuleSplitLine } from '../../shared/types.ts';
 import { all, bool, get, run, transaction, type Db, type SqlParam } from '../db/db.ts';
 import { rowToRule } from '../db/mappers.ts';
 import {
@@ -435,7 +435,7 @@ function directionOf(cents: number): 'in' | 'out' | null {
 
 /** Upsert the origin='learned' rule for an identifier + direction (one per pair). */
 function upsertLearnedRule(
-  db: Db, ident: Identifier, direction: 'in' | 'out' | null,
+  db: Db, ident: { field: RuleField; value: string; operator?: RuleOperator }, direction: 'in' | 'out' | null,
   action: { categoryId: number | null; markTransfer: number; splitJson: string | null },
 ): Rule {
   return transaction(db, () => {
@@ -453,21 +453,21 @@ function upsertLearnedRule(
       id = run(
         db,
         `INSERT INTO rules (field, operator, value, direction, account_id, category_id, mark_transfer, set_payee, origin, priority, enabled, split_json)
-         VALUES (?, 'equals', ?, ?, NULL, ?, ?, NULL, 'learned', 0, 1, ?)`,
-        ident.field, ident.value, direction, action.categoryId, action.markTransfer, action.splitJson,
+         VALUES (?, ?, ?, ?, NULL, ?, ?, NULL, 'learned', 0, 1, ?)`,
+        ident.field, ident.operator ?? 'equals', ident.value, direction, action.categoryId, action.markTransfer, action.splitJson,
       ).lastInsertRowid;
     }
     return rowToRule(get(db, 'SELECT * FROM rules WHERE id = ?', id)!);
   });
 }
 
-function findLearnedRule(db: Db, ident: Identifier, direction: 'in' | 'out' | null): { id: number } | undefined {
+function findLearnedRule(db: Db, ident: { field: RuleField; value: string; operator?: RuleOperator }, direction: 'in' | 'out' | null): { id: number } | undefined {
   return get<{ id: number }>(
     db,
     `SELECT id FROM rules
-     WHERE origin = 'learned' AND field = ? AND operator = 'equals' AND lower(value) = lower(?) AND direction IS ? AND account_id IS NULL
+     WHERE origin = 'learned' AND field = ? AND operator = ? AND lower(value) = lower(?) AND direction IS ? AND account_id IS NULL
      ORDER BY id LIMIT 1`,
-    ident.field, ident.value, direction,
+    ident.field, ident.operator ?? 'equals', ident.value, direction,
   );
 }
 
@@ -479,12 +479,13 @@ function findLearnedRule(db: Db, ident: Identifier, direction: 'in' | 'out' | nu
  * (docs/SPLITS.md rule 9; "remember" on a split uses learnSplitFromCorrection).
  * Returns the rule, or null when nothing can be learned.
  */
-export function learnFromCorrection(db: Db, txId: number, categoryId: number | null): Rule | null {
+export function learnFromCorrection(db: Db, txId: number, categoryId: number | null, cond?: RuleCondition): Rule | null {
   const row = loadIdentRow(db, txId);
   if (!row || row.is_split) return null;
-  const ident = strongestIdentifier(db, row);
+  // An edited condition (the review page) replaces the strongest identifier, operator and direction.
+  const ident = cond ? { field: cond.field, value: cond.value, operator: cond.operator } : strongestIdentifier(db, row);
   if (!ident) return null;
-  const direction = directionOf(row.amount_cents);
+  const direction = cond ? cond.direction : directionOf(row.amount_cents);
 
   return transaction(db, () => {
     if (categoryId === null) {
@@ -536,10 +537,11 @@ export function learnSplit(db: Db, txId: number): { rule: Rule; skipped: null } 
  * Other transactions with the same strongest identifier and the same direction that are not manually
  * categorised and not split (the candidates for "apply to similar").
  */
-export function similarTransactions(db: Db, txId: number): { field: RuleField | null; value: string | null; ids: number[] } {
+export function similarTransactions(db: Db, txId: number, cond?: RuleCondition): { field: RuleField | null; value: string | null; ids: number[] } {
   const row = loadIdentRow(db, txId);
   // A split row is never a source, and split rows are never candidates (docs/SPLITS.md rule 9).
   if (!row || row.is_split) return { field: null, value: null, ids: [] };
+  if (cond) return { field: cond.field, value: cond.value, ids: matchingCandidates(db, txId, cond) };
   const ident = strongestIdentifier(db, row);
   if (!ident) return { field: null, value: null, ids: [] };
   const col = IDENT_COLUMN[ident.field];
@@ -554,4 +556,23 @@ export function similarTransactions(db: Db, txId: number): { field: RuleField | 
     ...params,
   ).map((r) => r.id);
   return { field: ident.field, value: ident.value, ids };
+}
+
+/**
+ * Transactions an edited condition matches, with the same engine that applies rules (createMatcher), among the rows
+ * "apply to similar" may change: not this one, not manual, not a transfer, not split. Newest first.
+ */
+function matchingCandidates(db: Db, txId: number, cond: RuleCondition): number[] {
+  const test = createMatcher([{
+    id: 0, field: cond.field, operator: cond.operator, value: cond.value, direction: cond.direction, account_id: null,
+    category_id: null, mark_transfer: 0, set_payee: null, origin: 'user', priority: 0, enabled: 1,
+  }]);
+  const rows = all<TxRow & { booking_date: string }>(
+    db,
+    `SELECT ${TX_COLUMNS}, booking_date FROM transactions
+     WHERE id != ? AND category_source != 'manual' AND is_transfer = 0 AND is_split = 0
+     ORDER BY booking_date DESC, id DESC`,
+    txId,
+  );
+  return rows.filter((r) => test(toTxLike(r)) !== null).map((r) => r.id);
 }

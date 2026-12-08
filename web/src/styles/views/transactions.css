@@ -117,6 +117,32 @@ dialog.sheet .sheet-body:has(.cpick-foot) { padding-bottom: 0; }
 .cpick-foot .lrow { min-height: 56px; }
 @media (min-width: 900px) { .cpick-foot { margin: 16px -24px 0; padding: 12px 24px 16px; } }
 
+/* ---------- "ook vergelijkbare" review (pushed page): tick per transaction, sticky save button ---------- */
+.simrev-intro { margin: 10px 4px 0; font: var(--t-subhead); color: var(--ink-2); }
+.simrev-intro strong { color: var(--ink); font-weight: 600; }
+.simrev-rule { color: var(--ink); overflow-wrap: anywhere; }
+.simrev-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.simrev-head .section-link { all: unset; position: relative; font: var(--t-subhead); color: var(--accent); cursor: pointer; white-space: nowrap; }
+.simrev-head .section-link::after { content: ''; position: absolute; inset: -12px -8px; }
+.simrev-head .section-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.card.simrev-list { list-style: none; margin: 0; padding: 0; }
+.simrev-list > li { position: relative; }
+.simrev-list > li + li::before { content: ''; position: absolute; top: 0; left: 48px; right: 0; height: 0.5px; background: var(--hair); }
+.simrev-row { display: flex; align-items: center; gap: 4px; padding-left: 16px; cursor: pointer; }
+.simrev-row .sugg-check { margin: 0; }
+.simrev-row > .row { flex: 1 1 auto; min-width: 0; padding-left: 12px; cursor: pointer; }
+/* Every row is the same counterparty: the tile adds nothing, the date and account matter more. */
+.simrev-row > .row { grid-template-columns: minmax(0, 1fr) auto; }
+.simrev-row > .row > .tile { display: none; }
+.simrev-row:active { background: var(--press); }
+.simrev-foot { margin-top: auto; }
+.simrev-rulecard { padding: 12px 16px; }
+.simrev-rulecard > .simrev-rule { margin: 0; font: var(--t-subhead); }
+.simrev-form { display: flex; flex-direction: column; gap: 12px; }
+.simrev-form .simrev-reset { all: unset; align-self: flex-start; font: var(--t-subhead); color: var(--accent); cursor: pointer; }
+.simrev-form .simrev-reset:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.simrev .list-foot + .simrev-foot { margin-top: 16px; }
+
 /* ---------- transaction sheet (mockup transactie.html) ---------- */
 .txd { display: flex; flex-direction: column; }
 .txd-hero { padding-top: 2px; }
