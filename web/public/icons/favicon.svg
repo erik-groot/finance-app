@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#13a092"/><stop offset="1" stop-color="#0b5c56"/></linearGradient>
-    <linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity=".09"/></linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3833"/><stop offset="1" stop-color="#2a2926"/></linearGradient>
+    <linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f2ec" stop-opacity=".2"/><stop offset="1" stop-color="#f5f2ec" stop-opacity="0"/></linearGradient>
   </defs>
   <rect width="64" height="64" rx="14.08" fill="url(#g)"/>
   <path d="M12.8,40.96L24.96,29.44L33.92,35.84L51.2,19.2L51.2,48.64L12.8,48.64Z" fill="url(#a)"/>
-  <polyline points="12.8,40.96 24.96,29.44 33.92,35.84 51.2,19.2" fill="none" stroke="#fff" stroke-width="5.44" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="51.2" cy="19.2" r="3.58" fill="#fff"/>
+  <polyline points="12.8,40.96 24.96,29.44 33.92,35.84 51.2,19.2" fill="none" stroke="#f5f2ec" stroke-width="5.44" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="51.2" cy="19.2" r="3.58" fill="#f5f2ec"/>
 </svg>
